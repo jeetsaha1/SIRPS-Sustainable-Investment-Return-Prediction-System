@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>SIRPS Pilot Local Pipeline Audit</title>
+<style>
+body { font-family: Segoe UI, Arial, sans-serif; margin: 28px; background: #f7f9fc; color: #1f2937; }
+h1, h2 { color: #0f3d5e; }
+.card { background: #fff; border-radius: 8px; padding: 18px 22px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+th, td { border: 1px solid #d1d5db; padding: 6px 9px; text-align: left; }
+th { background: #0f3d5e; color: #fff; }
+img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 6px; margin-top: 8px; }
+.note { background: #eef6fc; border-left: 4px solid #0f3d5e; padding: 10px 14px; margin: 10px 0; }
+</style></head><body>
+<h1>SIRPS Real-World 21-Company Core Universe — Local Pipeline Audit</h1>
+<div class="note">
+<strong>Scope:</strong> 21 Core NSE Sustainability Companies, 2014-01-01 to 2026-12-11 (latest matured 63d target as-of: 2026-09-08).
+This local stage completes cleaning, causal regimes, PIT joins, feature/target generation, leakage verification, local non-ESG walk-forward baselines, and full Kaggle experiment packaging.
+</div>
+<div class="card">
+<h2>1. Sampled Model Dataset Overview</h2>
+<p><strong>Total sampled rows (every 5 trading days, post-252d warm-up, matured targets):</strong> 8057 rows
+(2015-01-16 to 2026-09-02) | <strong>ESG-eligible rows (&ge;60% coverage):</strong> 1484</p>
+<p><strong>Holdout rows (&ge; 2026-01-01, untouched by 2019–2025 folds):</strong> 714</p>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>rows</th>
+      <th>start</th>
+      <th>end</th>
+      <th>esg_rows</th>
+      <th>mean_y_excess</th>
+    </tr>
+    <tr>
+      <th>company_id</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>ACMESOLAR</th>
+      <td>39</td>
+      <td>2025-11-26</td>
+      <td>2026-09-02</td>
+      <td>0</td>
+      <td>0.2190</td>
+    </tr>
+    <tr>
+      <th>ADANIGREEN</th>
+      <td>355</td>
+      <td>2019-07-15</td>
+      <td>2026-09-02</td>
+      <td>113</td>
+      <td>0.0861</td>
+    </tr>
+    <tr>
+      <th>AWHCL</th>
+      <td>231</td>
+      <td>2022-01-12</td>
+      <td>2026-09-02</td>
+      <td>50</td>
+      <td>-0.0150</td>
+    </tr>
+    <tr>
+      <th>BORORENEW</th>
+      <td>360</td>
+      <td>2019-06-10</td>
+      <td>2026-09-02</td>
+      <td>99</td>
+      <td>0.0542</td>
+    </tr>
+    <tr>
+      <th>GENUSPOWER</th>
+      <td>558</td>
+      <td>2015-06-08</td>
+      <td>2026-09-02</td>
+      <td>49</td>
+      <td>0.0268</td>
+    </tr>
+    <tr>
+      <th>GRAVITA</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>52</td>
+      <td>0.0538</td>
+    </tr>
+    <tr>
+      <th>INOXWIND</th>
+      <td>515</td>
+      <td>2016-04-22</td>
+      <td>2026-09-02</td>
+      <td>49</td>
+      <td>-0.0281</td>
+    </tr>
+    <tr>
+      <th>IONEXCHANG</th>
+      <td>175</td>
+      <td>2023-02-27</td>
+      <td>2026-09-02</td>
+      <td>52</td>
+      <td>-0.0231</td>
+    </tr>
+    <tr>
+      <th>JSWENERGY</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>211</td>
+      <td>0.0085</td>
+    </tr>
+    <tr>
+      <th>KPIGREEN</th>
+      <td>203</td>
+      <td>2022-08-04</td>
+      <td>2026-09-02</td>
+      <td>0</td>
+      <td>0.0560</td>
+    </tr>
+    <tr>
+      <th>NHPC</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>53</td>
+      <td>0.0173</td>
+    </tr>
+    <tr>
+      <th>NTPCGREEN</th>
+      <td>38</td>
+      <td>2025-12-03</td>
+      <td>2026-09-02</td>
+      <td>38</td>
+      <td>0.0042</td>
+    </tr>
+    <tr>
+      <th>OLECTRA</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>100</td>
+      <td>0.0649</td>
+    </tr>
+    <tr>
+      <th>PRAJIND</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>56</td>
+      <td>0.0110</td>
+    </tr>
+    <tr>
+      <th>PREMIERENE</th>
+      <td>49</td>
+      <td>2025-09-12</td>
+      <td>2026-09-02</td>
+      <td>49</td>
+      <td>-0.0263</td>
+    </tr>
+    <tr>
+      <th>SJVN</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>50</td>
+      <td>0.0066</td>
+    </tr>
+    <tr>
+      <th>SUZLON</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>50</td>
+      <td>-0.0115</td>
+    </tr>
+    <tr>
+      <th>SWSOLAR</th>
+      <td>299</td>
+      <td>2020-09-01</td>
+      <td>2026-09-02</td>
+      <td>55</td>
+      <td>-0.0502</td>
+    </tr>
+    <tr>
+      <th>TATAPOWER</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>210</td>
+      <td>0.0088</td>
+    </tr>
+    <tr>
+      <th>WAAREEENER</th>
+      <td>42</td>
+      <td>2025-11-04</td>
+      <td>2026-09-02</td>
+      <td>42</td>
+      <td>-0.0389</td>
+    </tr>
+    <tr>
+      <th>WABAG</th>
+      <td>577</td>
+      <td>2015-01-16</td>
+      <td>2026-09-02</td>
+      <td>106</td>
+      <td>-0.0058</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="card">
+<h2>2. Causal Market Regimes (NIFTY 50, 10-Day Confirmation)</h2>
+<img src="01_nifty50_causal_regimes.png" alt="Regimes"/>
+</div>
+<div class="card">
+<h2>3. Split/Dividend Adjusted Stock Performance vs NIFTY 50 TRI</h2>
+<img src="02_pilot_adjusted_vs_tri.png" alt="Adjusted Prices"/>
+</div>
+<div class="card">
+<h2>4. Extracted Point-in-Time BRSR ESG &amp; Governance Coverage Summary</h2>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>company_id</th>
+      <th>fiscal_year</th>
+      <th>values_reported</th>
+      <th>nr_count</th>
+      <th>nc_count</th>
+      <th>filed_ts</th>
+      <th>available_date</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ACMESOLAR</td>
+      <td>FY2024-25</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2025-10-28 19:51:22</td>
+      <td>2025-10-29</td>
+    </tr>
+    <tr>
+      <td>ACMESOLAR</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-09-03</td>
+      <td>2026-09-04</td>
+    </tr>
+    <tr>
+      <td>ADANIGREEN</td>
+      <td>FY2022-23</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2023-06-27 23:34:21</td>
+      <td>2023-06-28</td>
+    </tr>
+    <tr>
+      <td>ADANIGREEN</td>
+      <td>FY2023-24</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2024-05-28 19:33:30</td>
+      <td>2024-05-29</td>
+    </tr>
+    <tr>
+      <td>ADANIGREEN</td>
+      <td>FY2024-25</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-02-17</td>
+      <td>2026-02-18</td>
+    </tr>
+    <tr>
+      <td>ADANIGREEN</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-05</td>
+      <td>2026-08-06</td>
+    </tr>
+    <tr>
+      <td>AWHCL</td>
+      <td>FY2021-22</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2022-09-06 00:18:21</td>
+      <td>2022-09-07</td>
+    </tr>
+    <tr>
+      <td>AWHCL</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-09-03 23:21:15</td>
+      <td>2024-09-04</td>
+    </tr>
+    <tr>
+      <td>AWHCL</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-09-03 21:24:12</td>
+      <td>2025-09-04</td>
+    </tr>
+    <tr>
+      <td>AWHCL</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-07-29</td>
+      <td>2026-07-30</td>
+    </tr>
+    <tr>
+      <td>BORORENEW</td>
+      <td>FY2022-23</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2023-08-02 23:30:10</td>
+      <td>2023-08-03</td>
+    </tr>
+    <tr>
+      <td>BORORENEW</td>
+      <td>FY2023-24</td>
+      <td>2</td>
+      <td>5</td>
+      <td>1</td>
+      <td>2024-08-01 21:00:08</td>
+      <td>2024-08-02</td>
+    </tr>
+    <tr>
+      <td>BORORENEW</td>
+      <td>FY2024-25</td>
+      <td>5</td>
+      <td>2</td>
+      <td>1</td>
+      <td>2025-08-30 20:06:55</td>
+      <td>2025-09-01</td>
+    </tr>
+    <tr>
+      <td>BORORENEW</td>
+      <td>FY2025-26</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2026-07-30 12:49:31</td>
+      <td>2026-08-03</td>
+    </tr>
+    <tr>
+      <td>GENUSPOWER</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-09-05 13:16:19</td>
+      <td>2024-09-06</td>
+    </tr>
+    <tr>
+      <td>GENUSPOWER</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-09-05 16:19:25</td>
+      <td>2025-09-08</td>
+    </tr>
+    <tr>
+      <td>GENUSPOWER</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-09-03</td>
+      <td>2026-09-04</td>
+    </tr>
+    <tr>
+      <td>GRAVITA</td>
+      <td>FY2021-22</td>
+      <td>3</td>
+      <td>4</td>
+      <td>1</td>
+      <td>2022-10-01 16:03:45</td>
+      <td>2022-10-03</td>
+    </tr>
+    <tr>
+      <td>GRAVITA</td>
+      <td>FY2022-23</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2023-08-17 18:16:12</td>
+      <td>2023-08-18</td>
+    </tr>
+    <tr>
+      <td>GRAVITA</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-24 14:34:46</td>
+      <td>2024-08-26</td>
+    </tr>
+    <tr>
+      <td>GRAVITA</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-13 15:28:10</td>
+      <td>2025-08-14</td>
+    </tr>
+    <tr>
+      <td>GRAVITA</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-09-02</td>
+      <td>2026-09-03</td>
+    </tr>
+    <tr>
+      <td>INOXWIND</td>
+      <td>FY2022-23</td>
+      <td>2</td>
+      <td>5</td>
+      <td>1</td>
+      <td>2023-09-07 20:59:41</td>
+      <td>2023-09-08</td>
+    </tr>
+    <tr>
+      <td>INOXWIND</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-09-05 20:46:38</td>
+      <td>2024-09-06</td>
+    </tr>
+    <tr>
+      <td>INOXWIND</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-09-04 23:55:12</td>
+      <td>2025-09-05</td>
+    </tr>
+    <tr>
+      <td>INOXWIND</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-09-03</td>
+      <td>2026-09-04</td>
+    </tr>
+    <tr>
+      <td>IONEXCHANG</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-14 00:00:00</td>
+      <td>2024-08-16</td>
+    </tr>
+    <tr>
+      <td>IONEXCHANG</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-14 17:07:40</td>
+      <td>2025-08-18</td>
+    </tr>
+    <tr>
+      <td>IONEXCHANG</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-18</td>
+      <td>2026-08-19</td>
+    </tr>
+    <tr>
+      <td>JSWENERGY</td>
+      <td>FY2021-22</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2022-06-01 12:04:54</td>
+      <td>2022-06-02</td>
+    </tr>
+    <tr>
+      <td>JSWENERGY</td>
+      <td>FY2022-23</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2023-06-08 23:09:28</td>
+      <td>2023-06-09</td>
+    </tr>
+    <tr>
+      <td>JSWENERGY</td>
+      <td>FY2023-24</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2024-06-12 22:39:30</td>
+      <td>2024-06-13</td>
+    </tr>
+    <tr>
+      <td>JSWENERGY</td>
+      <td>FY2024-25</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2025-06-19 00:29:03</td>
+      <td>2025-06-20</td>
+    </tr>
+    <tr>
+      <td>JSWENERGY</td>
+      <td>FY2025-26</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2026-06-16</td>
+      <td>2026-06-17</td>
+    </tr>
+    <tr>
+      <td>KPIGREEN</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-09-03 21:33:29</td>
+      <td>2024-09-04</td>
+    </tr>
+    <tr>
+      <td>KPIGREEN</td>
+      <td>FY2024-25</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2025-09-04 20:59:45</td>
+      <td>2025-09-05</td>
+    </tr>
+    <tr>
+      <td>KPIGREEN</td>
+      <td>FY2025-26</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2026-09-05</td>
+      <td>2026-09-07</td>
+    </tr>
+    <tr>
+      <td>NHPC</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-02 00:00:00</td>
+      <td>2024-08-05</td>
+    </tr>
+    <tr>
+      <td>NHPC</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-08 16:56:51</td>
+      <td>2025-08-11</td>
+    </tr>
+    <tr>
+      <td>NHPC</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-05</td>
+      <td>2026-08-06</td>
+    </tr>
+    <tr>
+      <td>NTPCGREEN</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-05 18:45:29</td>
+      <td>2025-08-06</td>
+    </tr>
+    <tr>
+      <td>NTPCGREEN</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-05</td>
+      <td>2026-08-06</td>
+    </tr>
+    <tr>
+      <td>OLECTRA</td>
+      <td>FY2022-23</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2023-09-04 20:04:37</td>
+      <td>2023-09-05</td>
+    </tr>
+    <tr>
+      <td>OLECTRA</td>
+      <td>FY2023-24</td>
+      <td>5</td>
+      <td>2</td>
+      <td>1</td>
+      <td>2024-08-31 15:29:17</td>
+      <td>2024-09-02</td>
+    </tr>
+    <tr>
+      <td>OLECTRA</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-29 19:09:32</td>
+      <td>2025-09-01</td>
+    </tr>
+    <tr>
+      <td>OLECTRA</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-31</td>
+      <td>2026-09-01</td>
+    </tr>
+    <tr>
+      <td>PRAJIND</td>
+      <td>FY2022-23</td>
+      <td>3</td>
+      <td>4</td>
+      <td>1</td>
+      <td>2023-09-22 10:25:16</td>
+      <td>2023-09-25</td>
+    </tr>
+    <tr>
+      <td>PRAJIND</td>
+      <td>FY2023-24</td>
+      <td>4</td>
+      <td>3</td>
+      <td>1</td>
+      <td>2024-07-26 10:52:17</td>
+      <td>2024-07-29</td>
+    </tr>
+    <tr>
+      <td>PRAJIND</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-07-15 15:42:51</td>
+      <td>2025-07-16</td>
+    </tr>
+    <tr>
+      <td>PRAJIND</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-07-21</td>
+      <td>2026-07-22</td>
+    </tr>
+    <tr>
+      <td>PREMIERENE</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-21 20:10:21</td>
+      <td>2025-08-22</td>
+    </tr>
+    <tr>
+      <td>PREMIERENE</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-29</td>
+      <td>2026-08-31</td>
+    </tr>
+    <tr>
+      <td>SJVN</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-26 00:00:00</td>
+      <td>2024-08-27</td>
+    </tr>
+    <tr>
+      <td>SJVN</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-09-01 17:39:39</td>
+      <td>2025-09-02</td>
+    </tr>
+    <tr>
+      <td>SJVN</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-06</td>
+      <td>2026-08-07</td>
+    </tr>
+    <tr>
+      <td>SUZLON</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-14 17:28:17</td>
+      <td>2024-08-16</td>
+    </tr>
+    <tr>
+      <td>SUZLON</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-08-29 21:34:06</td>
+      <td>2025-09-01</td>
+    </tr>
+    <tr>
+      <td>SUZLON</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-08-15</td>
+      <td>2026-08-17</td>
+    </tr>
+    <tr>
+      <td>SWSOLAR</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-08-14 00:00:00</td>
+      <td>2024-08-16</td>
+    </tr>
+    <tr>
+      <td>SWSOLAR</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-07-28 22:49:02</td>
+      <td>2025-07-29</td>
+    </tr>
+    <tr>
+      <td>SWSOLAR</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-06-10</td>
+      <td>2026-06-11</td>
+    </tr>
+    <tr>
+      <td>TATAPOWER</td>
+      <td>FY2021-22</td>
+      <td>7</td>
+      <td>1</td>
+      <td>0</td>
+      <td>2022-06-13 10:25:41</td>
+      <td>2022-06-14</td>
+    </tr>
+    <tr>
+      <td>TATAPOWER</td>
+      <td>FY2022-23</td>
+      <td>7</td>
+      <td>1</td>
+      <td>0</td>
+      <td>2023-05-27 15:12:16</td>
+      <td>2023-05-29</td>
+    </tr>
+    <tr>
+      <td>TATAPOWER</td>
+      <td>FY2023-24</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2024-06-21 19:48:40</td>
+      <td>2024-06-24</td>
+    </tr>
+    <tr>
+      <td>TATAPOWER</td>
+      <td>FY2024-25</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2025-06-10 23:36:21</td>
+      <td>2025-06-11</td>
+    </tr>
+    <tr>
+      <td>TATAPOWER</td>
+      <td>FY2025-26</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0</td>
+      <td>2026-06-10</td>
+      <td>2026-06-11</td>
+    </tr>
+    <tr>
+      <td>WAAREEENER</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-09-02 22:05:27</td>
+      <td>2025-09-03</td>
+    </tr>
+    <tr>
+      <td>WAAREEENER</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-09-03</td>
+      <td>2026-09-04</td>
+    </tr>
+    <tr>
+      <td>WABAG</td>
+      <td>FY2022-23</td>
+      <td>5</td>
+      <td>2</td>
+      <td>1</td>
+      <td>2023-07-20 23:43:26</td>
+      <td>2023-07-21</td>
+    </tr>
+    <tr>
+      <td>WABAG</td>
+      <td>FY2023-24</td>
+      <td>0</td>
+      <td>7</td>
+      <td>1</td>
+      <td>2024-07-23 00:00:00</td>
+      <td>2024-07-24</td>
+    </tr>
+    <tr>
+      <td>WABAG</td>
+      <td>FY2024-25</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>2025-07-21 22:26:39</td>
+      <td>2025-07-22</td>
+    </tr>
+    <tr>
+      <td>WABAG</td>
+      <td>FY2025-26</td>
+      <td>7</td>
+      <td>0</td>
+      <td>1</td>
+      <td>2026-07-20</td>
+      <td>2026-07-21</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="card">
+<h2>5. Targets &amp; Pilot Non-ESG Walk-Forward Baselines (2019–2025)</h2>
+<img src="03_target_distribution_by_regime.png" alt="Targets"/>
+<img src="04_feature_coverage_and_pilot_rmse.png" alt="Coverage & RMSE"/>
+<h3>Mean Walk-Forward Metrics Across 2019–2025 Folds (2-Company Pilot Smoke Check)</h3>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>rmse</th>
+      <th>mae</th>
+      <th>dir_acc</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ExpandingMean</td>
+      <td>0.25468</td>
+      <td>0.18855</td>
+      <td>0.48117</td>
+    </tr>
+    <tr>
+      <td>NonESGRidge</td>
+      <td>0.27536</td>
+      <td>0.20856</td>
+      <td>0.49616</td>
+    </tr>
+    <tr>
+      <td>SimpleFactorRidge</td>
+      <td>0.25474</td>
+      <td>0.18963</td>
+      <td>0.53111</td>
+    </tr>
+    <tr>
+      <td>Zero</td>
+      <td>0.25024</td>
+      <td>0.18487</td>
+      <td>0.49694</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</body></html>

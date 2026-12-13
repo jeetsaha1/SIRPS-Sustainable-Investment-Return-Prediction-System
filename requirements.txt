@@ -1,0 +1,13 @@
+# Sustainable Investment Return Prediction System (SIRPS)
+# Core dependencies pinned for Python 3.10 / 3.11 environment
+
+streamlit>=1.30.0,<2.0.0
+pandas>=2.0.0,<3.0.0
+numpy>=1.24.0,<2.0.0
+scipy>=1.11.0,<2.0.0
+scikit-learn>=1.3.0,<2.0.0
+pydantic>=2.5.0,<3.0.0
+pytest>=8.0.0
+pyarrow>=14.0.0
+matplotlib>=3.8.0
+plotly>=5.18.0

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIRPS — Sustainable Investment Return Prediction System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Clean Top Navigation (Webflow-inspired + Light/Dark Mode Switch) -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a href="#overview" class="brand" id="brandHome">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect width="24" height="24" rx="6" fill="currentColor" class="logo-bg"/>
+              <path d="M5.5 7.5L8.7 16.5L12 9.5L15.3 16.5L18.5 7.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-word">SIRPS</span>
+        </a>
+
+        <nav class="nav-menu" id="navLinks">
+          <a href="#overview" class="nav-link active" data-route="overview">Discover</a>
+          <a href="#weather" class="nav-link" data-route="weather">Market Weather</a>
+          <a href="#company/TATAPOWER" class="nav-link" data-route="company">Company Dossier</a>
+          <a href="#research" class="nav-link" data-route="research">Research Proof</a>
+          <a href="#methodology" class="nav-link" data-route="methodology">Plain Guide</a>
+        </nav>
+      </div>
+
+      <div class="nav-right">
+        <span id="topRegimePill" class="nav-status" title="Current causal NIFTY 50 regime">Loading...</span>
+        <button id="themeToggleBtn" class="theme-btn" type="button" title="Toggle Light / Dark theme" aria-label="Toggle color theme">
+          <span id="themeIcon"></span>
+          <span id="themeLabel">Dark</span>
+        </button>
+        <a href="#simulator" class="nav-link" id="navWatchLink">Watchlist (<span id="navWatchCnt">0</span>)</a>
+        <a href="#simulator" class="btn-cta">Portfolio Lab &mdash; Live</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Dynamic Compare Bar (appears when user picks 1-3 stocks to compare) -->
+  <div id="compareBar" class="compare-bar" style="display:none;"></div>
+
+  <!-- Main Workspace -->
+  <main id="appRoot" class="page-wrap">
+    <div class="container" style="padding: 64px 24px; text-align: center; color: var(--muted);">
+      Loading SIRPS real-world SQLite platform...
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SIRPS Research Platform</strong> &middot; 21 Qualifying NSE Clean-Energy Firms &middot; Cutoff: <span id="footerCutoff">2026-12-11</span> &middot; SQLite (<code>sirps.db</code>)
+      </div>
+      <div>
+        Press <kbd>/</kbd> to search &middot; Academic empirical system &middot; <a href="#methodology">Plain-English Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script src="/charts.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+indicator_id,indicator_name,pillar,unit_std,polarity,description
+esg_renewable_share,Renewable energy share,E,fraction,higher_better,Renewable energy consumed / total energy consumed
+esg_energy_intensity,Energy intensity,E,GJ_per_INR_cr,lower_better,Total energy consumed per rupee crore of turnover
+esg_emissions_intensity,Emissions intensity,E,tCO2e_per_INR_cr,lower_better,Scope 1 + Scope 2 GHG emissions per rupee crore of turnover
+esg_water_intensity,Water intensity,E,kL_per_INR_cr,lower_better,Total water consumption per rupee crore of turnover
+esg_waste_recovery_rate,Waste recovery rate,E,fraction,higher_better,Total waste recycled/reused/recovered divided by total waste generated
+esg_ltifr,Lost-time injury frequency rate,S,per_million_hrs,lower_better,Lost-time injury frequency rate per million person-hours worked
+esg_women_workforce_pct,Women in workforce,S,pct,higher_better,Percentage of female permanent employees/workforce
+esg_independent_directors_pct,Independent directors,G,pct,higher_better,Percentage of independent directors on the board

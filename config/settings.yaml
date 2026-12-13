@@ -1,0 +1,54 @@
+# SIRPS Real-World Research Configuration (Protocol v0)
+project:
+  name: SIRPS
+  mode: real_world_pilot
+  market: NSE_INDIA
+  benchmark_price_index: NIFTY 50
+  benchmark_tri_index: NIFTY 50 TRI
+  risk_free_rate: RBI_91D_TBILL
+
+dates:
+  history_start: "2014-01-01"
+  data_cutoff: "2026-12-11"
+  dev_start: "2015-01-01"
+  dev_end: "2018-12-31"
+  holdout_start: "2026-01-01"
+  latest_matured_target_asof: "2026-09-08"
+
+universe:
+  liquidity_floor_cr: 1.0
+  min_warmup_trading_days: 252
+  core_revenue_or_capacity_threshold: 0.50
+  transition_band: [0.30, 0.50]
+
+target:
+  horizon_trading_days: 63
+  entry_lag_trading_days: 1
+  exit_lag_trading_days: 64
+  sampling_interval_trading_days: 5
+
+regime:
+  ma_short: 50
+  ma_long: 200
+  drawdown_window: 252
+  bear_drawdown_severe: -0.15
+  bear_drawdown_trend: -0.10
+  bull_drawdown_floor: -0.10
+  confirmation_days: 10
+  initial_state: "Neutral"
+
+pit_governance:
+  availability_buffer_trading_days: 1
+  max_price_ffill_days: 3
+  large_move_review_threshold: 0.25
+  winsor_quantiles: [0.01, 0.99]
+
+esg:
+  max_indicators: 8
+  min_firm_coverage_to_retain_indicator: 0.70
+  min_row_coverage_for_matched_sample: 0.60
+
+validation:
+  purge_trading_days: 63
+  embargo_trading_days: 5
+  seeds: [42, 43, 44, 45, 46]

@@ -1,0 +1,41 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+results/.mplconfig/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Streamlit
+.streamlit/
+*.streamlit/
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large raw archives, generated SQLite DBs, and redundant multi-MB CSV mirrors (Parquet is tracked)
+scratch/
+blueprint_extracted.txt
+data/raw/
+data/sirps.db*
+data/processed/model_dataset_daily.*
+data/processed/model_dataset.csv
+data/kaggle_bundle/model_dataset.csv
+data/interim/prices_daily.csv
+SIRPS_Prototype_Blueprint_and_Work_Distribution.pdf

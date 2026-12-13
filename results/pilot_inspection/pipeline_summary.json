@@ -1,0 +1,218 @@
+{
+  "market_info": {
+    "market_daily_rows": 3204,
+    "vix_ffill_count": 1
+  },
+  "prices_qa": {
+    "TATAPOWER": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 4.4976,
+      "yf_cum_adj_factor": 4.4976,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "JSWENERGY": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 10.0638,
+      "yf_cum_adj_factor": 10.1421,
+      "cum_factor_rel_diff_pct": 0.77
+    },
+    "ADANIGREEN": {
+      "rows": 2093,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 45.9524,
+      "yf_cum_adj_factor": 45.9524,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "SUZLON": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 2,
+      "nse_cum_adj_factor": 3.2769,
+      "yf_cum_adj_factor": 3.2769,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "NHPC": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 7.1099,
+      "yf_cum_adj_factor": 7.1099,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "SJVN": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 4.8962,
+      "yf_cum_adj_factor": 4.8962,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "OLECTRA": {
+      "rows": 3204,
+      "missing_dates": 2,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 101.1437,
+      "yf_cum_adj_factor": 101.1437,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "IONEXCHANG": {
+      "rows": 1191,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 1.3695,
+      "yf_cum_adj_factor": 1.3695,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "WABAG": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 6.8725,
+      "yf_cum_adj_factor": 6.8725,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "KPIGREEN": {
+      "rows": 1335,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 21.3359,
+      "yf_cum_adj_factor": 21.5227,
+      "cum_factor_rel_diff_pct": 0.87
+    },
+    "INOXWIND": {
+      "rows": 2894,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 0.4666,
+      "yf_cum_adj_factor": 0.4599,
+      "cum_factor_rel_diff_pct": 1.45
+    },
+    "BORORENEW": {
+      "rows": 2119,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 7.9092,
+      "yf_cum_adj_factor": 8.0612,
+      "cum_factor_rel_diff_pct": 1.89
+    },
+    "SWSOLAR": {
+      "rows": 1815,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 0.226,
+      "yf_cum_adj_factor": 0.226,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "NTPCGREEN": {
+      "rows": 507,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 0.6675,
+      "yf_cum_adj_factor": 0.6675,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "ACMESOLAR": {
+      "rows": 515,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 1.5913,
+      "yf_cum_adj_factor": 1.5913,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "WAAREEENER": {
+      "rows": 527,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 1.0186,
+      "yf_cum_adj_factor": 1.0186,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "PREMIERENE": {
+      "rows": 565,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 0.9734,
+      "yf_cum_adj_factor": 0.9734,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "PRAJIND": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 6.7248,
+      "yf_cum_adj_factor": 6.7508,
+      "cum_factor_rel_diff_pct": 0.39
+    },
+    "GRAVITA": {
+      "rows": 3204,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 45.4811,
+      "yf_cum_adj_factor": 45.4811,
+      "cum_factor_rel_diff_pct": 0.0
+    },
+    "GENUSPOWER": {
+      "rows": 3108,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 14.314,
+      "yf_cum_adj_factor": 14.0406,
+      "cum_factor_rel_diff_pct": 1.95
+    },
+    "AWHCL": {
+      "rows": 1474,
+      "missing_dates": 0,
+      "moves_over_25pct": 0,
+      "nse_cum_adj_factor": 0.7817,
+      "yf_cum_adj_factor": 0.7817,
+      "cum_factor_rel_diff_pct": 0.0
+    }
+  },
+  "fundamentals_info": {
+    "quarterly_rows": 559,
+    "annual_bs_cf_rows": 238
+  },
+  "esg_facts_rows": 576,
+  "company_master_rows": 21,
+  "regime_info": {
+    "rows": 3204,
+    "counts": {
+      "Bull": 1907,
+      "Neutral": 894,
+      "Bear": 403
+    },
+    "episodes": {
+      "Bull": 10,
+      "Neutral": 17,
+      "Bear": 8
+    },
+    "latest_date": "2026-12-11",
+    "latest_confirmed_regime": "Neutral"
+  },
+  "dataset_info": {
+    "daily_post_warmup_rows": 41687,
+    "matured_daily_rows": 40343,
+    "sampled_model_rows": 8057,
+    "sampled_date_min": "2015-01-16",
+    "sampled_date_max": "2026-09-02",
+    "esg_eligible_sampled_rows": 1484
+  },
+  "pilot_fold_metrics_rows": 28,
+  "kaggle_bundle_files": [
+    "model_dataset.parquet",
+    "model_dataset.csv",
+    "regime_daily.parquet",
+    "company_master.parquet",
+    "company_master.csv",
+    "market_daily.parquet",
+    "esg_facts.parquet",
+    "esg_facts.csv",
+    "kaggle_train_full.py",
+    "kaggle_train_starter.py"
+  ]
+}
