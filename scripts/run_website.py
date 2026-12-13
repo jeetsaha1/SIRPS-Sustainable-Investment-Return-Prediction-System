@@ -18,8 +18,10 @@ from sirps.web.server import run_server
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run SIRPS Web Application")
-    parser.add_argument("--host", default=os.getenv("SIRPS_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("SIRPS_PORT", "8000")))
+    default_host = "0.0.0.0" if os.getenv("PORT") else "127.0.0.1"
+    default_port = os.getenv("PORT") or os.getenv("SIRPS_PORT", "8000")
+    parser.add_argument("--host", default=os.getenv("SIRPS_HOST", default_host))
+    parser.add_argument("--port", type=int, default=int(default_port))
     parser.add_argument("--refresh-db", action="store_true", help="Force re-seed SQLite research tables")
     args = parser.parse_args()
 

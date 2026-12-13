@@ -1,0 +1,4 @@
+# Minimal runtime dependencies for Render Web Service deployment
+pandas>=2.0.0,<3.0.0
+numpy>=1.24.0,<2.0.0
+pyarrow>=14.0.0

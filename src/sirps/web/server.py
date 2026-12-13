@@ -183,6 +183,10 @@ class SIRPSHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
 
+        if path == "/healthz":
+            self._send_json({"status": "ok"})
+            return
+
         if not path.startswith("/api/"):
             rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             self._serve_static(rel)

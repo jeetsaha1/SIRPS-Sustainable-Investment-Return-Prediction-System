@@ -71,6 +71,9 @@ def test_static_frontend_assets(seeded_db: Path):
 
 
 def test_core_read_endpoints(seeded_db: Path):
+    st, hz = _call_handler(seeded_db, "GET", "/healthz")
+    assert st == 200 and hz["status"] == "ok"
+
     st, ov = _call_handler(seeded_db, "GET", "/api/overview")
     assert st == 200
     assert ov["counts"]["companies"] == 21
