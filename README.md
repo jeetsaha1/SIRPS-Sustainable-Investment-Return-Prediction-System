@@ -1,9 +1,12 @@
 # SIRPS — Sustainable Investment Return Prediction System
 
+[![Live Website](https://img.shields.io/badge/Live%20Website-sirps--web.onrender.com-146ef5)](https://sirps-web.onrender.com)
 [![Universe](https://img.shields.io/badge/NSE%20Clean%20Energy-21%20Firms-0f9d58)]()
 [![Data Window](https://img.shields.io/badge/Sample%20Window-2015--01%20to%202026--12-146ef5)]()
 [![Tests](https://img.shields.io/badge/Pytest%20Suite-11%2F11%20Passed-success)]()
 [![Web App](https://img.shields.io/badge/Web%20Stack-HTML%20%2F%20CSS%20%2F%20JS%20%2B%20SQLite-08080a)]()
+
+> **Live Web App:** **[https://sirps-web.onrender.com](https://sirps-web.onrender.com)** *(hosted on Render; first wake-up from sleep takes ~30s)*
 
 **SIRPS** is an end-to-end, real-world quantitative equity research pipeline and full-stack web platform studying the Indian clean-energy and energy-transition sector. It evaluates whether **point-in-time SEBI Business Responsibility and Sustainability Reporting (BRSR)** disclosures improve out-of-sample cross-sectional prediction of **63-trading-day excess returns over the NIFTY 50 TRI** across shifting causal market regimes (`Bull`, `Neutral`, `Bear`).
 
@@ -185,6 +188,7 @@ Implemented in [`src/sirps/web/`](src/sirps/web/) + [`web/`](web/) backed by SQL
 | `POST` | `/api/simulate` | Live custom Top-K / cost / ESG portfolio simulation + optional persistent save to SQLite |
 | `GET`/`POST`/`DELETE` | `/api/watchlist` | Persistent Watchlist CRUD (`conviction`, `target_weight`, `notes`) in `sirps.db` |
 | `GET`/`DELETE` | `/api/portfolios` | List or remove saved portfolio simulation scenarios in `sirps.db` |
+| `GET` | `/healthz` | Lightweight service health-check probe (`{"status": "ok"}`) |
 
 ---
 
@@ -223,6 +227,13 @@ python -u scripts/kaggle_train_full.py
 ```
 *(Rebuilding raw exchange ingestion via `python -u -m sirps.pipeline` requires the local raw `data/raw/` NSE/BSE/XBRL archives ignored from Git due to `~1 GB` annual report PDF/ZIP size.)*
 
+### 5. Cloud Deployment on Render (`render.yaml`)
+The live web application is deployed via [render.yaml](render.yaml) and [requirements-web.txt](requirements-web.txt):
+- **Build:** `pip install -r requirements-web.txt && PYTHONPATH=src python -c "from sirps.web.db import build_database; print(build_database(force_refresh=True))"`
+- **Start:** `python -u scripts/run_website.py` (automatically binds `0.0.0.0:$PORT`)
+- **Health Check:** `GET /healthz`
+- **Live URL:** **[https://sirps-web.onrender.com](https://sirps-web.onrender.com)**
+
 ---
 
 ## 9. Repository Structure
@@ -256,7 +267,9 @@ SIRPS/
 ├── tests/                     # Real-world leakage QA suite (8 tests) & web/DB API tests (3 tests)
 ├── .gitignore
 ├── pytest.ini
-├── requirements.txt
+├── render.yaml                # Render Blueprint deployment spec (sirps-web)
+├── requirements-web.txt       # Minimal web/SQLite runtime dependencies for Render
+├── requirements.txt           # Full research + local pipeline dependencies
 └── app.py                     # Legacy synthetic Streamlit prototype shell (superseded by scripts/run_website.py)
 ```
 
