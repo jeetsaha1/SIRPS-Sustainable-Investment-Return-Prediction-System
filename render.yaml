@@ -3,7 +3,7 @@ services:
     name: sirps-web
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements-web.txt
+    buildCommand: pip install -r requirements-web.txt && PYTHONPATH=src python -c "from sirps.web.db import build_database; print(build_database(force_refresh=True))"
     startCommand: python -u scripts/run_website.py
     healthCheckPath: /healthz
     envVars:

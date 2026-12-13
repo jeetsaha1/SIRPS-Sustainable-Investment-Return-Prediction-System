@@ -1,4 +1,4 @@
-# Minimal runtime dependencies for Render Web Service deployment
-pandas>=2.0.0,<3.0.0
-numpy>=1.24.0,<2.0.0
-pyarrow>=14.0.0
+# Runtime dependencies for Render Web Service deployment (matches PyArrow 26 + NumPy 2.x ABI)
+pandas>=2.2.0
+numpy>=2.0.0
+pyarrow>=18.0.0
