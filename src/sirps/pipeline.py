@@ -41,11 +41,24 @@ def get_universe_symbols() -> list[str]:
     return syms
 
 
-def build_company_master(symbols: list[str]) -> pd.DataFrame:
-    """Assemble company_master table from pilot and universe eligibility records."""
+def build_company_master(symbols: list[str], cal: TradingCalendar | None = None) -> pd.DataFrame:
+    """Assemble company_master table with documented listing/warm-up and historical eligibility entry dates."""
+    cal = cal or TradingCalendar.load()
+    # Verified historical >=50% / transition milestones from archived Annual Reports (eligibility_record.json)
+    documented_milestones = {
+        "JSWENERGY": "2024-05-07",   # FY2023-24 AR verified >=50% operational renewable capacity (51.58%)
+        "TATAPOWER": "2018-07-27",   # FY2017-18/FY18-19 AR transition milestone (33% clean gen + Solar/T&D)
+    }
     rows = []
     for sym in symbols:
-        rec = json.loads((get_raw_company_dir(sym) / "eligibility_record.json").read_text(encoding="utf-8"))
+        raw_dir = get_raw_company_dir(sym)
+        rec = json.loads((raw_dir / "eligibility_record.json").read_text(encoding="utf-8"))
+        px_raw = pd.read_csv(raw_dir / "prices_daily_nse.csv", usecols=["date"])
+        first_dt = str(px_raw["date"].min())
+        warmup_entry = cal.shift(cal.next_trading_day(first_dt, buffer_days=0) or first_dt, 252) or first_dt
+        mile = documented_milestones.get(sym)
+        elig_entry = max(warmup_entry, mile) if mile else warmup_entry
+
         rc = rec.get("rule_checks", {})
         bee = rec.get("business_eligibility_evidence", {})
         adtv_med = rc.get("adtv_252d_median_cr", rc.get("adtv_252d_mean_cr", np.nan))
@@ -60,7 +73,7 @@ def build_company_master(symbols: list[str]) -> pd.DataFrame:
             "universe_group": "pilot_candidate" if sym in PILOT_SYMBOLS else rec.get("screening_decision", "core_candidate"),
             "eligibility_status": rec.get("pilot_status", "CORE_CANDIDATE_SCREENED"),
             "eligibility_evidence": bee.get("approved_activity_category", rec.get("approval_signoff", {}).get("signoff_note", "")),
-            "entry_date": None,
+            "entry_date": elig_entry,
             "exit_date": None,
             "adtv_252d_median_cr": float(adtv_med) if pd.notna(adtv_med) else np.nan,
             "reviewer_1": rec.get("approval_signoff", {}).get("reviewer_1", "PENDING"),

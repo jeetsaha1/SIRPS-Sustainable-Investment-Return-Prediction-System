@@ -41,7 +41,7 @@ def seeded_db(tmp_path_factory) -> Path:
     assert info["counts"]["companies"] == 21
     assert info["counts"]["market_regime_daily"] == 3204
     assert info["counts"]["esg_facts"] == 576
-    assert info["counts"]["oos_predictions"] > 20000
+    assert info["counts"]["oos_predictions"] >= 15000
     return db_file
 
 
@@ -97,7 +97,7 @@ def test_core_read_endpoints(seeded_db: Path):
 
     st, res = _call_handler(seeded_db, "GET", "/api/research")
     assert st == 200
-    for key in ("exp_a_metrics", "exp_ab_comparison", "holdout_2026_metrics", "exp_p_placebo_rf", "conformal_coverage", "statistical_inference", "random_benchmark_test", "portfolio_sensitivity"):
+    for key in ("exp_a_metrics", "exp_ab_comparison", "holdout_2026_metrics", "exp_p_placebo_rf", "conformal_coverage_report", "statistical_inference", "random_benchmark_test", "portfolio_sensitivity"):
         assert key in res and len(res[key]) > 0
 
 
@@ -121,7 +121,7 @@ def test_watchlist_and_portfolio_simulation_persistence(seeded_db: Path):
         seeded_db,
         "POST",
         "/api/simulate",
-        body={"model_name": "A_XGBoost", "top_k": 5, "cost_bps": 30.0, "include_holdout": False, "min_esg_cov": 0.0, "save_name": "Pytest Top5 30bps"},
+        body={"model_name": "A_RandomForest", "top_k": 5, "cost_bps": 30.0, "include_holdout": False, "min_esg_cov": 0.0, "save_name": "Pytest Top5 30bps"},
     )
     assert st == 200
     assert sim["metrics"]["n_quarters"] == 27

@@ -84,7 +84,7 @@ def build_pilot_prices(symbols: list[str], cal_df: pd.DataFrame, ca_df: pd.DataF
                     df.loc[miss_mask, c] = df.loc[miss_mask, "date"].map(yf_raw[c])
                 tv_est = pd.to_numeric(df.loc[miss_mask, "close"], errors="coerce") * pd.to_numeric(df.loc[miss_mask, "volume"], errors="coerce")
                 df.loc[miss_mask, "traded_value_inr"] = df.loc[miss_mask, "traded_value_inr"].fillna(tv_est)
-            df[["open", "high", "low", "close"]] = df[["open", "high", "low", "close"]].ffill(limit=5)
+            df[["open", "high", "low", "close"]] = df[["open", "high", "low", "close"]].ffill(limit=3)
             df["volume"] = df["volume"].fillna(0.0)
             df["traded_value_inr"] = df["traded_value_inr"].fillna(0.0)
 

@@ -1,0 +1,114 @@
+{
+  "generated_utc": "2026-12-17T13:22:27Z",
+  "git_sha": "7125be4",
+  "data_cutoff": "2026-09-02",
+  "run_holdout_unlocked": true,
+  "n_rows": 7421,
+  "n_companies": 21,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "non_esg_features": [
+    "ret_5d",
+    "ret_21d",
+    "ret_63d",
+    "ret_126d",
+    "mom_12_1",
+    "price_to_ma50",
+    "price_to_ma200",
+    "vol_63d",
+    "beta_126d",
+    "rsi_14",
+    "vol_ratio_21_126",
+    "max_drawdown_126d",
+    "log_traded_value",
+    "rev_growth_yoy",
+    "net_margin",
+    "roe",
+    "roa",
+    "debt_to_equity",
+    "interest_coverage",
+    "eps_growth_yoy",
+    "ocf_to_assets",
+    "earnings_yield",
+    "book_to_price",
+    "log_market_cap",
+    "days_since_fin_filing",
+    "nifty_ret_21d",
+    "nifty_ret_63d",
+    "nifty_vol_21d",
+    "india_vix",
+    "india_vix_chg_21d",
+    "nifty_drawdown_252d",
+    "confirmed_regime_code",
+    "sector_energy_ret_21d",
+    "sector_energy_ret_63d"
+  ],
+  "esg_features": [
+    "esg_renewable_share",
+    "esg_energy_intensity",
+    "esg_emissions_intensity",
+    "esg_water_intensity",
+    "esg_waste_recovery_rate",
+    "esg_ltifr",
+    "esg_women_workforce_pct",
+    "esg_independent_directors_pct",
+    "esg_coverage_ratio",
+    "esg_missing_count"
+  ],
+  "frozen_hyperparameters": {
+    "RandomForest": {
+      "n_estimators": 300,
+      "max_depth": 5,
+      "min_samples_leaf": 100,
+      "max_features": 0.5
+    },
+    "XGBoost": null
+  },
+  "dev_tuning_2015_2018": [
+    {
+      "family": "RandomForest",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 3,
+        "min_samples_leaf": 50,
+        "max_features": 0.5
+      },
+      "dev_msfe": 0.06797024160533277
+    },
+    {
+      "family": "RandomForest",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 3,
+        "min_samples_leaf": 100,
+        "max_features": 0.5
+      },
+      "dev_msfe": 0.06734477148601756
+    },
+    {
+      "family": "RandomForest",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 5,
+        "min_samples_leaf": 50,
+        "max_features": 0.5
+      },
+      "dev_msfe": 0.06755968612726249
+    },
+    {
+      "family": "RandomForest",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 5,
+        "min_samples_leaf": 100,
+        "max_features": 0.5
+      },
+      "dev_msfe": 0.06707756300647778
+    }
+  ]
+}

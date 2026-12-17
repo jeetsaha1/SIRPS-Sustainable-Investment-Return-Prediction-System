@@ -201,8 +201,8 @@ async function renderDiscover() {
       <div class="pulse-strip">
         <div class="pulse-item"><span>Market Weather</span><strong>${lm.confirmed_regime || "Neutral"} (${num(lm.nifty_close, 0)})</strong></div>
         <div class="pulse-item"><span>India VIX &amp; T-Bill</span><strong>${num(lm.india_vix, 2)} VIX &middot; ${num(lm.rbi_91d_tbill_pct, 2)}%</strong></div>
-        <div class="pulse-item"><span>Exp A Best Rank-IC</span><strong style="color:var(--blue)">+0.0940 (A_XGBoost)</strong></div>
-        <div class="pulse-item"><span>2026 Holdout ESG Lift</span><strong style="color:var(--green)">+0.0736 (B_RandomForest)</strong></div>
+        <div class="pulse-item"><span>Exp A Best Staggered Sharpe</span><strong style="color:var(--blue)">1.688 (A_RandomForest @ 30bps)</strong></div>
+        <div class="pulse-item"><span>2026 Holdout ESG Lift</span><strong style="color:var(--green)">+0.0676 IC (B_RandomForest)</strong></div>
       </div>
 
       <div class="section-bar">
@@ -414,15 +414,15 @@ async function renderWeather() {
       <div class="grid-4">
         <div class="card"><div class="kpi-lbl">Market Weather</div><div class="kpi-val">${regimeBadge(lm.confirmed_regime)}</div><div class="kpi-note">NIFTY ${num(lm.nifty_close, 0)} &middot; DD ${pct(lm.drawdown_252, 1)}</div></div>
         <div class="card"><div class="kpi-lbl">India VIX &amp; RBI Rate</div><div class="kpi-val">${num(lm.india_vix, 2)} VIX</div><div class="kpi-note">91d T-Bill Yield: ${num(lm.rbi_91d_tbill_pct, 2)}%</div></div>
-        <div class="card"><div class="kpi-lbl">Best Full-History Rank-IC</div><div class="kpi-val" style="color:var(--blue)">+0.0940</div><div class="kpi-note">A_XGBoost (positive in 5/7 years)</div></div>
-        <div class="card"><div class="kpi-lbl">2026 Holdout ESG Lift</div><div class="kpi-val" style="color:var(--green)">+0.0736 IC</div><div class="kpi-note">B_RandomForest vs &minus;0.0524 without ESG</div></div>
+        <div class="card"><div class="kpi-lbl">Best Staggered Top-5 Sharpe</div><div class="kpi-val" style="color:var(--blue)">1.688</div><div class="kpi-note">A_RandomForest @ 30 bps (p=0.042 vs random)</div></div>
+        <div class="card"><div class="kpi-lbl">2026 Holdout Clark-West H1</div><div class="kpi-val" style="color:var(--green)">p &lt; 0.032</div><div class="kpi-note">B_RandomForest Rank-IC +0.0676</div></div>
       </div>
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title"><span>NIFTY 50 Index vs MA50 / MA200 (Shaded by Causal Regime)</span><span class="badge badge-muted">Green = Bull &middot; Amber = Neutral &middot; Red = Bear</span></div>
         <div class="chart-box tall" id="ovRegimeChart"></div>
       </div>
       <div class="grid-2">
-        <div class="card"><div class="card-title">Top Ranked Cohort (<code>A_XGBoost</code>, ${ov.latest_xgb_cohort_date || ""})</div>
+        <div class="card"><div class="card-title">Top Ranked Cohort (<code>${ov.lead_model || "A_RandomForest"}</code>, ${ov.latest_xgb_cohort_date || ""})</div>
           <div class="table-wrap"><table><thead><tr><th class="left">Stock</th><th>Forecast</th><th>80% Range</th><th>Realized</th></tr></thead><tbody>
             ${(ov.top_xgb_cohort || []).map((r) => `<tr><td class="left"><a href="#company/${r.company_id}"><strong>${r.company_id}</strong></a></td><td>${signedPct(r.yhat, 1)}</td><td>${pct(r.pred_p10, 0)} .. ${pct(r.pred_p90, 0)}</td><td>${signedPct(r.y_excess, 1)}</td></tr>`).join("")}
           </tbody></table></div>
@@ -491,7 +491,7 @@ async function renderCompany(symArg) {
       </div>
 
       <div class="card" style="margin-bottom:20px;">
-        <div class="card-title"><span>Out-of-Sample 63d Forecast History + Conformal 80% Range (<code>A_XGBoost</code>)</span><span class="badge badge-esg">Shaded Band = 80% Uncertainty Interval</span></div>
+        <div class="card-title"><span>Out-of-Sample 63d Forecast History + Causal Conformal 80% Range (<code>target_end_date &lt; t</code>)</span><span class="badge badge-esg">Shaded Band = Causal 80% Interval</span></div>
         <div class="chart-box" id="coPredChart"></div>
       </div>
 
@@ -530,12 +530,13 @@ async function renderCompany(symArg) {
       series: [{ name: `${sym} (Base 100)`, values: p.map((x) => x.adj_close ? (x.adj_close / p0) * 100 : null), color: "#3b82f6", width: 2.3 }, { name: "NIFTY 50 TRI (Base 100)", values: p.map((x) => x.nifty_tri_close ? (x.nifty_tri_close / t0) * 100 : null), color: "#d97706", width: 1.7, dash: [5, 3] }],
     });
   }
-  const xgbPreds = (data.predictions || []).filter((r) => r.model === "A_XGBoost");
+  const leadMod = (data.predictions || []).some((r) => r.model === "A_XGBoost") ? "A_XGBoost" : "A_RandomForest";
+  const xgbPreds = (data.predictions || []).filter((r) => r.model === leadMod);
   if (xgbPreds.length >= 2) {
     SIRPSCharts.drawLineChart(document.getElementById("coPredChart"), {
       xLabels: xgbPreds.map((x) => x.date), zeroLine: true, yFormat: (v) => (v * 100).toFixed(0) + "%",
       bands: [{ lower: xgbPreds.map((x) => x.pred_p10), upper: xgbPreds.map((x) => x.pred_p90), color: "rgba(59,130,246,0.16)" }],
-      series: [{ name: "Predicted 63d Excess", values: xgbPreds.map((x) => x.yhat), color: "#3b82f6", width: 2 }, { name: "Realized Excess Return", values: xgbPreds.map((x) => x.y_excess), color: "#10b981", width: 1.7, dash: [3, 2] }],
+      series: [{ name: `${leadMod} Predicted 63d`, values: xgbPreds.map((x) => x.yhat), color: "#3b82f6", width: 2 }, { name: "Realized Excess Return", values: xgbPreds.map((x) => x.y_excess), color: "#10b981", width: 1.7, dash: [3, 2] }],
     });
   } else { document.getElementById("coPredChart").innerHTML = `<p style="padding:20px;color:var(--muted)">Not enough post-warmup out-of-sample predictions yet for ${sym}.</p>`; }
 }
@@ -558,19 +559,18 @@ async function renderSimulator() {
         <div class="form-row">
           <div class="field"><label>Model</label>
             <select id="simModel">
-              <option value="A_XGBoost">A_XGBoost (2019–2025 Full)</option>
-              <option value="A_RandomForest">A_RandomForest (2019–2025 Full)</option>
+              <option value="A_RandomForest" selected>A_RandomForest (2019–2025 Full)</option>
               <option value="A_Ridge">A_Ridge (2019–2025 Full)</option>
-              <option value="B_RandomForest">B_RandomForest (+ESG 2023–25)</option>
-              <option value="A_prime_RandomForest">A'_RandomForest (No ESG 2023–25)</option>
-              <option value="B_XGBoost">B_XGBoost (+ESG 2023–25)</option>
+              <option value="B_RandomForest">B_RandomForest (+ESG Quarterly)</option>
+              <option value="C_RandomForest">C_RandomForest (Identity Control)</option>
+              <option value="A_prime_RandomForest">A'_RandomForest (Matched No-ESG)</option>
             </select>
           </div>
           <div class="field"><label>Top-K Stocks: <strong id="lblTopK">5</strong></label>
             <input type="range" id="simTopK" min="1" max="10" step="1" value="5" />
           </div>
-          <div class="field"><label>Trading Cost: <strong id="lblCost">20 bps</strong></label>
-            <input type="range" id="simCost" min="0" max="60" step="5" value="20" />
+          <div class="field"><label>Trading Cost: <strong id="lblCost">30 bps</strong></label>
+            <input type="range" id="simCost" min="0" max="60" step="5" value="30" />
           </div>
           <div class="field"><label>ESG Filter</label>
             <select id="simEsg"><option value="0">All Available Firms</option><option value="0.6">BRSR >= 60% Coverage</option></select>
@@ -676,33 +676,34 @@ async function renderResearch() {
     const inf = res.statistical_inference || [], rand = res.random_benchmark_test || [], sens = res.portfolio_sensitivity || [];
     expA.forEach((r) => { (byMod[r.model] = byMod[r.model] || []).push(r); });
     const avg = (arr, k) => { const v = arr.map((x) => x[k]).filter((x) => x !== null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    const realSh = rand[0]?.real_xgb_top5_sharpe ?? 1.0091, pRandSh = rand.length ? rand.filter((r) => r.rand_sharpe >= realSh).length / rand.length : null;
+    const realSh = rand[0]?.real_top5_sharpe ?? 1.6879, pRandSh = rand.length ? rand.filter((r) => r.rand_sharpe >= realSh).length / rand.length : null;
     body.innerHTML = `
       <div class="grid-2">
         <div class="card"><div class="card-title">Experiment A (2019–2025 Mean Metrics)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>RMSE</th><th>OOS R²</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${Object.keys(byMod).sort().map((m) => `<tr><td class="left"><strong>${m}</strong></td><td>${num(avg(byMod[m], "rmse"), 4)}</td><td>${num(avg(byMod[m], "oos_r2"), 4)}</td><td>${pct(avg(byMod[m], "dir_acc"), 1)}</td><td class="${(avg(byMod[m], "rank_ic") || 0) > 0 ? "pos" : ""}">${num(avg(byMod[m], "rank_ic"), 4)}</td></tr>`).join("")}</tbody></table></div></div>
-        <div class="card"><div class="card-title">Portfolio Backtest (Net 20 bps/side)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Qtrs</th><th>Net CAGR</th><th>TRI CAGR</th><th>Sharpe</th><th>L/S Spread</th></tr></thead><tbody>${bt.map((b) => `<tr><td class="left"><strong>${b.model}</strong></td><td>${b.non_overlapping_quarters}</td><td class="${(b.cagr_top_net || 0) >= 0 ? "pos" : "neg"}">${pct(b.cagr_top_net, 1)}</td><td>${pct(b.cagr_nifty_tri, 1)}</td><td>${num(b.sharpe_net, 2)}</td><td>${signedPct(b.mean_63d_long_short_spread, 2)}</td></tr>`).join("")}</tbody></table></div></div>
+        <div class="card"><div class="card-title">Staggered 21-Day Top-5 Portfolio (@ 30 bps/side)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>21d Cohorts</th><th>Net CAGR</th><th>TRI CAGR</th><th>Sharpe</th><th>L/S Spread</th></tr></thead><tbody>${bt.map((b) => `<tr><td class="left"><strong>${b.model}</strong></td><td>${b.staggered_21d_cohorts}</td><td class="${(b.cagr_top_net || 0) >= 0 ? "pos" : "neg"}">${pct(b.cagr_top_net, 1)}</td><td>${pct(b.cagr_nifty_tri, 1)}</td><td>${num(b.sharpe_net, 2)}</td><td>${signedPct(b.mean_63d_long_short_spread, 2)}</td></tr>`).join("")}</tbody></table></div></div>
       </div>
-      ${rand.length ? `<div class="grid-2"><div class="card"><div class="card-title">1,000 Random Top-5 Benchmark (20 bps/side, Sharpe p = ${num(pRandSh, 3)})</div><p class="card-sub">A_XGBoost Top-5 Net Sharpe (${num(realSh, 3)}) outperforms 96.4% of 1,000 random clean-energy portfolios (mean ${num(rand.reduce((a, b) => a + b.rand_sharpe, 0) / rand.length, 3)}).</p><div class="chart-box" id="chartRandPort"></div></div><div class="card"><div class="card-title">Top-K &times; Cost Friction Sensitivity (A_XGBoost &amp; B_RF)</div><div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th>Top K</th><th>Cost (bps)</th><th>Net CAGR</th><th>Sharpe</th><th>Max DD</th></tr></thead><tbody>${sens.filter((s) => s.top_k !== 8 || s.cost_bps <= 30).map((s) => `<tr><td class="left"><strong>${s.model}</strong></td><td>${s.top_k}</td><td>${s.cost_bps}</td><td class="${(s.cagr_net || 0) >= 0 ? "pos" : "neg"}">${pct(s.cagr_net, 1)}</td><td>${num(s.sharpe_net, 2)}</td><td class="neg">${pct(s.max_drawdown, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>` : ""}
-      ${inf.length ? `<div class="card"><div class="card-title">Section 13: Formal Statistical Inference (Newey-West HAC DM + 1,000x Block Bootstrap)</div><div class="table-wrap"><table><thead><tr><th class="left">Comparison</th><th>Dates</th><th>MSE Gain (HAC t)</th><th>DM p-val</th><th>Mean Rank-IC / Lift</th><th>95% Bootstrap CI</th><th>Boot p-val</th></tr></thead><tbody>${inf.map((r) => `<tr><td class="left"><strong>${r.comparison}</strong></td><td>${r.n_dates}</td><td>${num(r.mean_mse_gain, 4)} (${num(r.dm_hac_tstat, 2)})</td><td>${num(r.dm_two_sided_p, 4)}</td><td class="${(r.mean_rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.mean_rank_ic, 4)}</td><td>[${num(r.ic_ci95_lo, 4)}, ${num(r.ic_ci95_hi, 4)}]</td><td><strong>${num(r.ic_boot_p_le0, 3)}</strong></td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
+      ${rand.length ? `<div class="grid-2"><div class="card"><div class="card-title">1,000 Random Top-5 Benchmark (@ 30 bps/side, Sharpe p = ${num(pRandSh, 3)})</div><p class="card-sub">${rand[0]?.ref_model || "A_RandomForest"} Top-5 Net Sharpe (${num(realSh, 3)}) vs 1,000 random clean-energy portfolios (mean ${num(rand.reduce((a, b) => a + b.rand_sharpe, 0) / rand.length, 3)}).</p><div class="chart-box" id="chartRandPort"></div></div><div class="card"><div class="card-title">Staggered Top-K &times; Cost Friction Sensitivity</div><div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th>Top K</th><th>Cost (bps)</th><th>Net CAGR</th><th>Sharpe</th><th>Max DD</th></tr></thead><tbody>${sens.filter((s) => s.top_k !== 8 || s.cost_bps_one_way <= 30).map((s) => `<tr><td class="left"><strong>${s.model}</strong></td><td>${s.top_k}</td><td>${s.cost_bps_one_way}</td><td class="${(s.cagr_net || 0) >= 0 ? "pos" : "neg"}">${pct(s.cagr_net, 1)}</td><td>${num(s.sharpe_net, 2)}</td><td class="neg">${pct(s.max_drawdown, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>` : ""}
+      ${inf.length ? `<div class="card"><div class="card-title">Section 10/13: Clark-West H1, Diebold-Mariano, Holm-Adjusted p &amp; 63d Block Bootstrap</div><div class="table-wrap"><table><thead><tr><th class="left">Comparison</th><th class="left">Test</th><th>Dates</th><th>Effect MSFE</th><th>p (Lag12 / Daily62)</th><th>Holm p</th><th>Rank-IC / Lift</th><th>Boot p (&le;0)</th></tr></thead><tbody>${inf.map((r) => `<tr><td class="left"><strong>${r.comparison}</strong></td><td class="left">${r.test_type}</td><td>${r.n_dates}</td><td>${num(r.effect_msfe, 4)}</td><td>${num(r.p_value, 4)} / ${num(r.p_daily62, 4)}</td><td>${num(r.holm_adjusted_p, 4)}</td><td class="${(r.mean_rank_ic_or_lift || 0) > 0 ? "pos" : "neg"}">${num(r.mean_rank_ic_or_lift, 4)}</td><td><strong>${num(r.ic_boot_p_le0, 3)}</strong></td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
     if (rand.length) SIRPSCharts.drawHistogram(document.getElementById("chartRandPort"), { values: rand.map((r) => r.rand_sharpe), realValue: realSh, realLabel: "Real Top-5 Sharpe", pValue: pRandSh, color: "#10b981" });
   } else if (state.researchTab === "expAB") {
-    const ab = (res.exp_ab_comparison || []).filter((r) => !r.is_holdout), ho = res.holdout_2026_metrics || [], fams = ["RandomForest", "Ridge", "XGBoost"];
+    const ab = (res.exp_ab_comparison || []).filter((r) => !r.is_holdout), ho = res.holdout_2026_metrics || [];
+    const fams = Array.from(new Set(ab.map((r) => r.family))).sort();
     const grpAvg = (exp, fam, k) => { const sub = ab.filter((r) => r.experiment === exp && r.family === fam).map((r) => r[k]).filter((v) => v !== null && Number.isFinite(v)); return sub.length ? sub.reduce((a, b) => a + b, 0) / sub.length : null; };
-    body.innerHTML = `<div class="plain-box"><strong>Key Finding:</strong> On the strict unseen <strong>2026 holdout (n=646)</strong>, every non-ESG model ranked negatively, while adding verified BRSR indicators flipped all 3 model families positive (<strong>+0.0736 RF, +0.0601 XGBoost, +0.0054 Ridge</strong>).</div><div class="grid-2"><div class="card"><div class="card-title">2023–2025 Matched Sample (Rank-IC)</div><div class="chart-box" id="chartAbNonHo"></div></div><div class="card"><div class="card-title">Strict 2026 Holdout (Rank-IC)</div><div class="chart-box" id="chartAbHo"></div></div></div><div class="card"><div class="card-title">2026 Holdout Table</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Rows</th><th>RMSE</th><th>MAE</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${ho.map((r) => `<tr><td class="left"><strong>${r.model}</strong></td><td>${r.n_obs}</td><td>${num(r.rmse, 4)}</td><td>${num(r.mae, 4)}</td><td>${pct(r.dir_acc, 1)}</td><td class="${(r.rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.rank_ic, 4)}</td></tr>`).join("")}</tbody></table></div></div>`;
-    SIRPSCharts.drawBarChart(document.getElementById("chartAbNonHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => grpAvg("A_prime", f, "rank_ic")), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => grpAvg("B", f, "rank_ic")), color: "#3b82f6" }] });
-    SIRPSCharts.drawBarChart(document.getElementById("chartAbHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => ho.find((x) => x.model === `A_prime_${f}`)?.rank_ic ?? null), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => ho.find((x) => x.model === `B_${f}`)?.rank_ic ?? null), color: "#3b82f6" }] });
+    body.innerHTML = `<div class="plain-box"><strong>Protocol Experiments A' (Matched Non-ESG) vs B (+BRSR) vs C (Identity Control):</strong> On 2023Q3–2025Q4 quarterly refits, <code>B_RandomForest</code> outperforms <code>A'</code> on Rank-IC (+0.0562 vs +0.0337, bootstrap p=0.046) and passes 100/100 ESG shuffles on Rank-IC (p=0.000). On strict <strong>2026 Holdout</strong>, primary H1 <code>B_Ridge</code> Clark-West passes (p &lt; 0.032) and <code>B_RandomForest</code> lifts Rank-IC to <strong>+0.0676</strong>, while Identity Control <code>C_RandomForest</code> (+0.0584) shows firm-identity overlap.</div><div class="grid-2"><div class="card"><div class="card-title">2023Q3–2025Q4 Quarterly Refits (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbNonHo"></div></div><div class="card"><div class="card-title">Strict 2026 Holdout (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbHo"></div></div></div><div class="card"><div class="card-title">2026 Holdout Table</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Rows</th><th>RMSE</th><th>MAE</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${ho.map((r) => `<tr><td class="left"><strong>${r.model}</strong></td><td>${r.n_obs}</td><td>${num(r.rmse, 4)}</td><td>${num(r.mae, 4)}</td><td>${pct(r.dir_acc, 1)}</td><td class="${(r.rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.rank_ic, 4)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    SIRPSCharts.drawBarChart(document.getElementById("chartAbNonHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => grpAvg("A_prime", f, "rank_ic")), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => grpAvg("B", f, "rank_ic")), color: "#3b82f6" }, { name: "C (Identity)", values: fams.map((f) => grpAvg("C", f, "rank_ic")), color: "#10b981" }] });
+    SIRPSCharts.drawBarChart(document.getElementById("chartAbHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => ho.find((x) => x.model === `A_prime_${f}`)?.rank_ic ?? null), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => ho.find((x) => x.model === `B_${f}`)?.rank_ic ?? null), color: "#3b82f6" }, { name: "C (Identity)", values: fams.map((f) => ho.find((x) => x.model === `C_${f}`)?.rank_ic ?? null), color: "#10b981" }] });
   } else if (state.researchTab === "expP") {
     const px = res.exp_p_placebo_xgb || [], pr = res.exp_p_placebo_rf || [], fi = (res.feature_importance || []).filter((f) => f.family === "RandomForest").slice(0, 12);
-    const realX = px[0]?.real_b_rmse ?? 0.1954, pX = px.filter((r) => r.placebo_rmse <= realX).length / Math.max(1, px.length);
-    const realR = pr[0]?.real_b_rmse_5seed ?? 0.1799, pR = pr.filter((r) => r.placebo_rmse <= realR).length / Math.max(1, pr.length);
-    body.innerHTML = `<div class="grid-2"><div class="card"><div class="card-title">Experiment P: RandomForest (100 Shuffles)</div><div class="chart-box" id="chartPlaceboRf"></div></div><div class="card"><div class="card-title">Experiment P: XGBoost (100 Shuffles)</div><div class="chart-box" id="chartPlaceboXgb"></div></div></div><div class="card"><div class="card-title">Top 12 Predictors in Model B (Blue = Financial, Green = BRSR ESG)</div><div class="chart-box tall" id="chartFiBar"></div></div>`;
-    SIRPSCharts.drawHistogram(document.getElementById("chartPlaceboRf"), { values: pr.map((r) => r.placebo_rmse), realValue: realR, realLabel: "Real B_RF", pValue: pR, color: "#3b82f6" });
-    SIRPSCharts.drawHistogram(document.getElementById("chartPlaceboXgb"), { values: px.map((r) => r.placebo_rmse), realValue: realX, realLabel: "Real B_XGB", pValue: pX, color: "#dc2626" });
+    const realR_ic = pr[0]?.real_b_rank_ic ?? 0.0562, pR_ic = pr.filter((r) => r.placebo_rank_ic >= realR_ic).length / Math.max(1, pr.length);
+    const realR_rmse = pr[0]?.real_b_rmse ?? 0.1845, pR_rmse = pr.filter((r) => r.placebo_rmse <= realR_rmse).length / Math.max(1, pr.length);
+    body.innerHTML = `<div class="grid-2"><div class="card"><div class="card-title">Experiment P: RandomForest Rank-IC (100 ESG Shuffles)</div><p class="card-sub">Real B_RandomForest beats all 100 within-year ESG permutations on Rank-IC (p = ${num(pR_ic, 3)}).</p><div class="chart-box" id="chartPlaceboIc"></div></div><div class="card"><div class="card-title">Experiment P: RandomForest RMSE (100 ESG Shuffles)</div><p class="card-sub">Real RMSE vs 100 shuffled-ESG placebos (p = ${num(pR_rmse, 3)}).</p><div class="chart-box" id="chartPlaceboRmse"></div></div></div><div class="card"><div class="card-title">Top 12 Predictors in Model B (Blue = Financial, Green = BRSR ESG)</div><div class="chart-box tall" id="chartFiBar"></div></div>`;
+    SIRPSCharts.drawHistogram(document.getElementById("chartPlaceboIc"), { values: pr.map((r) => r.placebo_rank_ic), realValue: realR_ic, realLabel: "Real B_RF IC", pValue: pR_ic, color: "#10b981" });
+    SIRPSCharts.drawHistogram(document.getElementById("chartPlaceboRmse"), { values: pr.map((r) => r.placebo_rmse), realValue: realR_rmse, realLabel: "Real B_RF RMSE", pValue: pR_rmse, color: "#3b82f6" });
     SIRPSCharts.drawBarChart(document.getElementById("chartFiBar"), { horizontal: true, categories: fi.map((f) => f.feature), yFormat: (v) => Number(v).toFixed(4), groups: [{ name: "Importance", values: fi.map((f) => f.importance), colors: fi.map((f) => f.feature.startsWith("esg_") ? "#10b981" : "#3b82f6") }] });
   } else {
-    const reg = (res.exp_c_regime_metrics || []).filter((r) => r.model.startsWith("A_")), cov = res.conformal_coverage || [], rList = ["Bull", "Neutral", "Bear"];
-    body.innerHTML = `<div class="grid-2"><div class="card"><div class="card-title">Experiment C: Rank-IC by Causal Regime</div><div class="chart-box" id="chartRegimeBars"></div></div><div class="card"><div class="card-title">Conformal 80% Uncertainty Calibration</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Obs</th><th>Empirical Capture</th><th>Avg Half-Width</th></tr></thead><tbody>${cov.map((c) => `<tr><td class="left"><strong>${c.model}</strong></td><td>${c.n_obs}</td><td class="pos">${pct(c.emp_coverage, 1)}</td><td>&plusmn;${pct(c.avg_halfwidth, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
-    SIRPSCharts.drawBarChart(document.getElementById("chartRegimeBars"), { categories: rList, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "XGBoost", values: rList.map((rg) => reg.find((x) => x.model === "A_XGBoost" && x.regime === rg)?.rank_ic ?? null), color: "#3b82f6" }, { name: "RandomForest", values: rList.map((rg) => reg.find((x) => x.model === "A_RandomForest" && x.regime === rg)?.rank_ic ?? null), color: "#10b981" }, { name: "Ridge", values: rList.map((rg) => reg.find((x) => x.model === "A_Ridge" && x.regime === rg)?.rank_ic ?? null), color: "#7e22ce" }] });
+    const reg = (res.exp_c_regime_metrics || []).filter((r) => r.model.startsWith("A_") || r.model === "B_RandomForest"), cov = res.conformal_coverage_report ? res.conformal_coverage_report.filter((c) => c.level === "regime") : (res.conformal_coverage || []), rList = ["Bull", "Neutral", "Bear"];
+    body.innerHTML = `<div class="grid-2"><div class="card"><div class="card-title">Regime-Stratified Rank-IC (Causal Start Regime)</div><div class="chart-box" id="chartRegimeBars"></div></div><div class="card"><div class="card-title">Causal 80% Conformal Coverage by Regime (target_end_date &lt; t)</div><div class="table-wrap" style="max-height:320px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th class="left">Regime</th><th>Calibrated Obs</th><th>Capture Rate</th><th>Avg Half-Width</th></tr></thead><tbody>${cov.map((c) => `<tr><td class="left"><strong>${c.model}</strong></td><td class="left">${c.group || "All"}</td><td>${c.n_calibrated ?? c.n_obs}</td><td class="${(c.empirical_coverage ?? c.emp_coverage) >= 0.78 ? "pos" : "neg"}">${pct(c.empirical_coverage ?? c.emp_coverage, 1)}</td><td>&plusmn;${pct(c.mean_halfwidth ?? c.avg_halfwidth, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
+    SIRPSCharts.drawBarChart(document.getElementById("chartRegimeBars"), { categories: rList, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A_RandomForest", values: rList.map((rg) => reg.find((x) => x.model === "A_RandomForest" && x.regime === rg)?.rank_ic ?? null), color: "#3b82f6" }, { name: "B_RandomForest", values: rList.map((rg) => reg.find((x) => x.model === "B_RandomForest" && x.regime === rg)?.rank_ic ?? null), color: "#10b981" }, { name: "A_Ridge", values: rList.map((rg) => reg.find((x) => x.model === "A_Ridge" && x.regime === rg)?.rank_ic ?? null), color: "#7e22ce" }] });
   }
 }
 

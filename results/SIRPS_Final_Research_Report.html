@@ -2,38 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SIRPS Final Empirical Research Report (21-Company Real-World Universe)</title>
+<title>SIRPS Final Protocol-Compliant Research Report (21-Company Real-World Universe)</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 28px auto; max-width: 1120px; color: #1f2937; line-height: 1.5; padding: 0 18px; }
   h1, h2, h3 { color: #0f172a; }
   .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
   .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
   .kpi .lbl { font-size: 12px; color: #64748b; text-transform: uppercase; }
-  .kpi .val { font-size: 20px; font-weight: 700; color: #0f766e; margin-top: 4px; }
+  .kpi .val { font-size: 20px; font-weight: 700; color: #146ef5; margin-top: 4px; }
   table { border-collapse: collapse; width: 100%; margin: 14px 0 24px 0; font-size: 13px; }
   th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; }
   th { background: #f1f5f9; text-align: center; }
   td:first-child, th:first-child { text-align: left; }
   img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; margin: 10px 0 22px 0; }
-  .note { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 10px 14px; margin: 14px 0; }
+  .note { background: #eef4ff; border-left: 4px solid #146ef5; padding: 10px 14px; margin: 14px 0; }
 </style>
 </head>
 <body>
-<h1>SIRPS: Sustainability-Informed Regime-Aware Equity Return Prediction</h1>
-<p><b>Universe:</b> 21 Gate-3-Qualified Indian Clean-Energy &amp; Transition Companies | <b>Panel:</b> 8,057 sampled 5-day rebalance observations (2015-01-16 to 2026-09-02) | <b>Strict 2026 Holdout:</b> 714 rows (646 ESG-matched)</p>
+<h1>SIRPS: Protocol-Compliant Real-World Research Report</h1>
+<p><b>Universe:</b> 21 Qualifying Indian Clean-Energy Firms (documented historical entry dates enforced) | <b>Panel:</b> 7,421 sampled rows (2015-01-16 to 2026-09-02) | <b>ESG-Eligible:</b> 1,389 rows</p>
 
 <div class="kpi-grid">
-  <div class="kpi"><div class="lbl">Best Exp A Rank-IC</div><div class="val">+0.0940 (XGBoost)</div></div>
-  <div class="kpi"><div class="lbl">Exp A Net CAGR (20bps/side)</div><div class="val">42.52% vs 15.32% TRI</div></div>
-  <div class="kpi"><div class="lbl">2026 Holdout ESG Lift (RF)</div><div class="val">-0.0524 &rarr; +0.0736 IC</div></div>
-  <div class="kpi"><div class="lbl">RF 100-Perm Placebo RMSE p</div><div class="val">0.000 (seed42: 0.000)</div></div>
+  <div class="kpi"><div class="lbl">Staggered Top-5 Net CAGR (@30bps)</div><div class="val">55.86% (A_RF) vs 15.49% TRI</div></div>
+  <div class="kpi"><div class="lbl">Exp P Placebo Rank-IC p</div><div class="val">0.000 (Real +0.0562)</div></div>
+  <div class="kpi"><div class="lbl">2026 Holdout H1 Clark-West</div><div class="val">p = 0.000 (Daily62: 0.032)</div></div>
+  <div class="kpi"><div class="lbl">Causal 80% Conformal (A_RF)</div><div class="val">81.7%–87.1% across regimes</div></div>
 </div>
 
 <div class="note">
-<b>Core Empirical Conclusion:</b> While exact 63-day excess-return point estimation remains noisy (negative OOS R&sup2; vs Zero across all models), ML rank ordering generates positive cross-sectional separation (<b>A_XGBoost Rank-IC +0.0940, Sharpe 0.85, L/S spread +5.37%</b>). On ESG-matched samples, bagged <b>RandomForest</b> captures PIT BRSR signal cleanly (2023-2025 Rank-IC <b>+0.1657</b>, L/S spread doubled to <b>+11.15%</b>, 100-shuffle RMSE placebo <b>p = 0.000</b>) and flips <b>strict 2026 holdout Rank-IC positive across all 3 families</b> (+0.0736 RF, +0.0601 XGB, +0.0054 Ridge vs negative non-ESG A').
+<b>Protocol Summary:</b> Hyperparameters tuned once on <code>2015–2018</code> purged dev folds; quarterly ESG refits (<code>2023Q3–2025Q4</code>) for <code>A'</code>, <code>B</code>, Identity Control <code>C</code>, and 100-shuffle Placebo <code>P</code>; staggered <code>21</code>-day cohort backtests at <code>30 bps</code> one-way cost; and strictly causal <code>target_end_date &lt; t</code> conformal intervals.
 </div>
 
-<h2>1. Portfolio Backtest &amp; Experiment A (RQ1)</h2>
+<h2>1. Staggered 21-Day Portfolio Backtest &amp; Experiment A</h2>
 <img src="sirps_outputs/fig1_portfolio_equity_curves.png" alt="Equity Curves">
 <table border="1" class="dataframe">
   <thead>
@@ -49,50 +49,50 @@
   <tbody>
     <tr>
       <td>A_RandomForest</td>
-      <td>0.2588</td>
-      <td>0.1933</td>
-      <td>-0.0997</td>
-      <td>0.4857</td>
-      <td>0.0387</td>
+      <td>0.2594</td>
+      <td>0.1949</td>
+      <td>-0.0869</td>
+      <td>0.5132</td>
+      <td>0.0413</td>
     </tr>
     <tr>
       <td>A_Ridge</td>
-      <td>0.2754</td>
-      <td>0.2086</td>
-      <td>-0.1868</td>
-      <td>0.4962</td>
-      <td>0.0142</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>0.2710</td>
-      <td>0.2025</td>
-      <td>-0.2268</td>
-      <td>0.5087</td>
-      <td>0.0939</td>
+      <td>0.2829</td>
+      <td>0.2154</td>
+      <td>-0.2446</td>
+      <td>0.4950</td>
+      <td>0.0170</td>
     </tr>
     <tr>
       <td>ExpandingMean</td>
-      <td>0.2547</td>
-      <td>0.1886</td>
-      <td>-0.0519</td>
-      <td>0.4812</td>
+      <td>0.2569</td>
+      <td>0.1908</td>
+      <td>-0.0571</td>
+      <td>0.4794</td>
       <td>NaN</td>
     </tr>
     <tr>
+      <td>MomentumRank</td>
+      <td>0.2502</td>
+      <td>0.1855</td>
+      <td>0.0147</td>
+      <td>0.5583</td>
+      <td>-0.0140</td>
+    </tr>
+    <tr>
       <td>SimpleFactorRidge</td>
-      <td>0.2547</td>
-      <td>0.1896</td>
-      <td>-0.0503</td>
-      <td>0.5311</td>
-      <td>0.0066</td>
+      <td>0.2566</td>
+      <td>0.1920</td>
+      <td>-0.0525</td>
+      <td>0.5307</td>
+      <td>0.0049</td>
     </tr>
     <tr>
       <td>Zero</td>
-      <td>0.2502</td>
-      <td>0.1849</td>
+      <td>0.2522</td>
+      <td>0.1866</td>
       <td>0.0000</td>
-      <td>0.5031</td>
+      <td>0.5037</td>
       <td>NaN</td>
     </tr>
   </tbody>
@@ -101,151 +101,155 @@
   <thead>
     <tr style="text-align: right;">
       <th>model</th>
-      <th>overlapping_cohorts</th>
-      <th>non_overlapping_quarters</th>
-      <th>mean_63d_top_net</th>
-      <th>mean_63d_tri</th>
-      <th>mean_63d_long_short_spread</th>
+      <th>top_k</th>
+      <th>cost_bps_one_way</th>
+      <th>staggered_21d_cohorts</th>
       <th>cagr_top_net</th>
+      <th>cagr_ew_net</th>
       <th>cagr_nifty_tri</th>
       <th>ann_vol</th>
       <th>sharpe_net</th>
       <th>sortino_net</th>
       <th>max_drawdown</th>
+      <th>mean_63d_top_net</th>
+      <th>mean_63d_tri</th>
+      <th>mean_63d_long_short_spread</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td>A_RandomForest</td>
-      <td>347</td>
-      <td>27</td>
-      <td>0.0996</td>
-      <td>0.0394</td>
-      <td>0.0425</td>
-      <td>0.3577</td>
-      <td>0.1532</td>
-      <td>0.4329</td>
-      <td>0.7930</td>
-      <td>1.8919</td>
-      <td>-0.4560</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>87</td>
+      <td>0.5586</td>
+      <td>0.4125</td>
+      <td>0.1549</td>
+      <td>0.2524</td>
+      <td>1.6879</td>
+      <td>4.5675</td>
+      <td>-0.3641</td>
+      <td>0.1467</td>
+      <td>0.0384</td>
+      <td>0.0577</td>
     </tr>
     <tr>
       <td>A_Ridge</td>
-      <td>347</td>
-      <td>27</td>
-      <td>0.1182</td>
-      <td>0.0394</td>
-      <td>-0.0224</td>
-      <td>0.4547</td>
-      <td>0.1532</td>
-      <td>0.4429</td>
-      <td>0.9434</td>
-      <td>2.8136</td>
-      <td>-0.3623</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>347</td>
-      <td>27</td>
-      <td>0.1201</td>
-      <td>0.0394</td>
-      <td>0.0537</td>
-      <td>0.4252</td>
-      <td>0.1532</td>
-      <td>0.5015</td>
-      <td>0.8481</td>
-      <td>1.9649</td>
-      <td>-0.4774</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>87</td>
+      <td>0.3800</td>
+      <td>0.4125</td>
+      <td>0.1549</td>
+      <td>0.2232</td>
+      <td>1.3196</td>
+      <td>3.0262</td>
+      <td>-0.3301</td>
+      <td>0.1068</td>
+      <td>0.0384</td>
+      <td>0.0066</td>
     </tr>
     <tr>
       <td>A_prime_RandomForest</td>
-      <td>115</td>
-      <td>9</td>
-      <td>0.0560</td>
-      <td>0.0318</td>
-      <td>0.0545</td>
-      <td>0.1561</td>
-      <td>0.1241</td>
-      <td>0.4340</td>
-      <td>0.3691</td>
-      <td>0.7836</td>
-      <td>-0.3492</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.1002</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1847</td>
+      <td>0.2613</td>
+      <td>0.3841</td>
+      <td>-0.3627</td>
+      <td>0.0320</td>
+      <td>0.0367</td>
+      <td>0.0012</td>
     </tr>
     <tr>
       <td>A_prime_Ridge</td>
-      <td>115</td>
-      <td>9</td>
-      <td>0.0166</td>
-      <td>0.0318</td>
-      <td>0.0346</td>
-      <td>-0.0643</td>
-      <td>0.1241</td>
-      <td>0.5095</td>
-      <td>0.0037</td>
-      <td>0.0054</td>
-      <td>-0.5588</td>
-    </tr>
-    <tr>
-      <td>A_prime_XGBoost</td>
-      <td>115</td>
-      <td>9</td>
-      <td>0.0068</td>
-      <td>0.0318</td>
-      <td>0.0077</td>
-      <td>-0.0014</td>
-      <td>0.1241</td>
-      <td>0.2630</td>
-      <td>-0.1411</td>
-      <td>-0.2359</td>
-      <td>-0.2622</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.1167</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1814</td>
+      <td>0.3461</td>
+      <td>0.5165</td>
+      <td>-0.3393</td>
+      <td>0.0364</td>
+      <td>0.0367</td>
+      <td>0.0059</td>
     </tr>
     <tr>
       <td>B_RandomForest</td>
-      <td>115</td>
-      <td>9</td>
-      <td>0.0528</td>
-      <td>0.0318</td>
-      <td>0.1115</td>
-      <td>0.1398</td>
-      <td>0.1241</td>
-      <td>0.4393</td>
-      <td>0.3356</td>
-      <td>0.6961</td>
-      <td>-0.3698</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.1036</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1840</td>
+      <td>0.2786</td>
+      <td>0.4108</td>
+      <td>-0.3579</td>
+      <td>0.0332</td>
+      <td>0.0367</td>
+      <td>0.0018</td>
     </tr>
     <tr>
       <td>B_Ridge</td>
-      <td>115</td>
-      <td>9</td>
-      <td>0.0173</td>
-      <td>0.0318</td>
-      <td>0.0285</td>
-      <td>0.0246</td>
-      <td>0.1241</td>
-      <td>0.3241</td>
-      <td>0.0156</td>
-      <td>0.0257</td>
-      <td>-0.2489</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.0960</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1854</td>
+      <td>0.2404</td>
+      <td>0.3521</td>
+      <td>-0.3684</td>
+      <td>0.0282</td>
+      <td>0.0367</td>
+      <td>-0.0030</td>
     </tr>
     <tr>
-      <td>B_XGBoost</td>
-      <td>115</td>
-      <td>9</td>
-      <td>-0.0165</td>
-      <td>0.0318</td>
-      <td>0.0062</td>
-      <td>-0.1026</td>
-      <td>0.1241</td>
-      <td>0.3073</td>
-      <td>-0.4251</td>
-      <td>-0.5772</td>
-      <td>-0.4200</td>
+      <td>C_RandomForest</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.1030</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1840</td>
+      <td>0.2755</td>
+      <td>0.4061</td>
+      <td>-0.3588</td>
+      <td>0.0327</td>
+      <td>0.0367</td>
+      <td>0.0019</td>
+    </tr>
+    <tr>
+      <td>C_Ridge</td>
+      <td>5</td>
+      <td>30.0</td>
+      <td>29</td>
+      <td>0.1029</td>
+      <td>0.1048</td>
+      <td>0.1669</td>
+      <td>0.1838</td>
+      <td>0.2755</td>
+      <td>0.4066</td>
+      <td>-0.3588</td>
+      <td>0.0305</td>
+      <td>0.0367</td>
+      <td>-0.0037</td>
     </tr>
   </tbody>
 </table>
 
-<h2>2. Matched ESG Ablation &amp; Strict 2026 Holdout (RQ2)</h2>
-<img src="sirps_outputs/fig2_esg_ab_and_holdout2026.png" alt="Experiment A' vs B">
+<h2>2. Experiments A' vs B vs C (Identity Control) &amp; 2026 Holdout</h2>
+<img src="sirps_outputs/fig2_esg_ab_and_holdout2026.png" alt="Experiment A' vs B vs C">
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
@@ -262,60 +266,59 @@
     <tr>
       <td>A_prime</td>
       <td>RandomForest</td>
-      <td>0.1836</td>
-      <td>0.1466</td>
-      <td>-0.1530</td>
-      <td>0.4067</td>
-      <td>0.1595</td>
+      <td>0.1840</td>
+      <td>0.1521</td>
+      <td>-0.2129</td>
+      <td>0.3842</td>
+      <td>0.0337</td>
     </tr>
     <tr>
       <td>A_prime</td>
       <td>Ridge</td>
-      <td>0.2586</td>
-      <td>0.2125</td>
-      <td>-1.3510</td>
-      <td>0.4774</td>
-      <td>0.4129</td>
-    </tr>
-    <tr>
-      <td>A_prime</td>
-      <td>XGBoost</td>
-      <td>0.1967</td>
-      <td>0.1589</td>
-      <td>-0.3176</td>
-      <td>0.4751</td>
-      <td>-0.0239</td>
+      <td>0.2164</td>
+      <td>0.1770</td>
+      <td>-0.8987</td>
+      <td>0.5151</td>
+      <td>0.3012</td>
     </tr>
     <tr>
       <td>B</td>
       <td>RandomForest</td>
-      <td>0.1799</td>
-      <td>0.1438</td>
-      <td>-0.1027</td>
-      <td>0.4408</td>
-      <td>0.1657</td>
+      <td>0.1845</td>
+      <td>0.1525</td>
+      <td>-0.2177</td>
+      <td>0.3773</td>
+      <td>0.0562</td>
     </tr>
     <tr>
       <td>B</td>
       <td>Ridge</td>
-      <td>0.6047</td>
-      <td>0.4633</td>
-      <td>-15.8954</td>
-      <td>0.5209</td>
-      <td>0.0147</td>
+      <td>0.4139</td>
+      <td>0.3038</td>
+      <td>-11.2675</td>
+      <td>0.5826</td>
+      <td>0.1743</td>
     </tr>
     <tr>
-      <td>B</td>
-      <td>XGBoost</td>
-      <td>0.1954</td>
-      <td>0.1580</td>
-      <td>-0.2925</td>
-      <td>0.4750</td>
-      <td>-0.1076</td>
+      <td>C</td>
+      <td>RandomForest</td>
+      <td>0.1836</td>
+      <td>0.1517</td>
+      <td>-0.2087</td>
+      <td>0.3749</td>
+      <td>0.0489</td>
+    </tr>
+    <tr>
+      <td>C</td>
+      <td>Ridge</td>
+      <td>0.4151</td>
+      <td>0.3248</td>
+      <td>-8.9520</td>
+      <td>0.5034</td>
+      <td>0.2080</td>
     </tr>
   </tbody>
 </table>
-<h3>Strict 2026 Out-of-Sample Holdout (n = 714 Full / 646 ESG-Matched)</h3>
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
@@ -332,343 +335,439 @@
     <tr>
       <td>A_RandomForest</td>
       <td>714</td>
-      <td>0.2112</td>
-      <td>0.1723</td>
-      <td>-0.0406</td>
-      <td>0.4790</td>
-      <td>-0.0318</td>
+      <td>0.2168</td>
+      <td>0.1764</td>
+      <td>-0.0961</td>
+      <td>0.4412</td>
+      <td>-0.0611</td>
     </tr>
     <tr>
       <td>A_Ridge</td>
       <td>714</td>
-      <td>0.2168</td>
-      <td>0.1727</td>
-      <td>-0.0964</td>
-      <td>0.5014</td>
-      <td>0.1208</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>714</td>
-      <td>0.2254</td>
-      <td>0.1794</td>
-      <td>-0.1853</td>
-      <td>0.4482</td>
-      <td>-0.0628</td>
+      <td>0.2152</td>
+      <td>0.1714</td>
+      <td>-0.0801</td>
+      <td>0.4958</td>
+      <td>0.1191</td>
     </tr>
     <tr>
       <td>A_prime_RandomForest</td>
       <td>646</td>
-      <td>0.2136</td>
-      <td>0.1699</td>
-      <td>-0.0906</td>
-      <td>0.4644</td>
-      <td>-0.0524</td>
+      <td>0.2164</td>
+      <td>0.1743</td>
+      <td>-0.1198</td>
+      <td>0.4226</td>
+      <td>0.0069</td>
     </tr>
     <tr>
       <td>A_prime_Ridge</td>
       <td>646</td>
-      <td>0.2420</td>
-      <td>0.1956</td>
-      <td>-0.4010</td>
-      <td>0.4799</td>
-      <td>-0.0649</td>
-    </tr>
-    <tr>
-      <td>A_prime_XGBoost</td>
-      <td>646</td>
-      <td>0.2214</td>
-      <td>0.1786</td>
-      <td>-0.1717</td>
-      <td>0.4954</td>
-      <td>-0.0533</td>
+      <td>0.2283</td>
+      <td>0.1886</td>
+      <td>-0.2467</td>
+      <td>0.5573</td>
+      <td>-0.0310</td>
     </tr>
     <tr>
       <td>B_RandomForest</td>
       <td>646</td>
-      <td>0.2229</td>
-      <td>0.1747</td>
-      <td>-0.1882</td>
-      <td>0.5248</td>
-      <td>0.0736</td>
+      <td>0.2209</td>
+      <td>0.1777</td>
+      <td>-0.1666</td>
+      <td>0.4241</td>
+      <td>0.0502</td>
     </tr>
     <tr>
       <td>B_Ridge</td>
       <td>646</td>
-      <td>0.2702</td>
-      <td>0.2195</td>
-      <td>-0.7458</td>
-      <td>0.4892</td>
-      <td>0.0054</td>
+      <td>0.2520</td>
+      <td>0.2065</td>
+      <td>-0.5188</td>
+      <td>0.5820</td>
+      <td>0.0424</td>
     </tr>
     <tr>
-      <td>B_XGBoost</td>
+      <td>C_RandomForest</td>
       <td>646</td>
-      <td>0.2252</td>
-      <td>0.1779</td>
-      <td>-0.2129</td>
-      <td>0.4768</td>
-      <td>0.0601</td>
+      <td>0.2172</td>
+      <td>0.1752</td>
+      <td>-0.1278</td>
+      <td>0.4241</td>
+      <td>0.0425</td>
+    </tr>
+    <tr>
+      <td>C_Ridge</td>
+      <td>646</td>
+      <td>0.3086</td>
+      <td>0.2422</td>
+      <td>-1.2777</td>
+      <td>0.5944</td>
+      <td>0.0768</td>
     </tr>
   </tbody>
 </table>
 
-<h2>3. Experiment P: 100-Permutation Within-Year ESG Placebo Test</h2>
-<img src="sirps_outputs/fig4_placebo_distributions.png" alt="Placebo Test">
-<p><b>RandomForest Placebo Check (local 100 shuffles):</b> Real B_RandomForest RMSE = 0.17988 (seed42 = 0.17776) vs shuffled mean = 0.18168 (RMSE p = 0.000 / 0.000); Real Rank-IC = 0.1657 (seed42 = 0.1751) vs shuffled mean = 0.1548 (Rank-IC p = 0.340 / 0.180).</p>
+<h2>3. Statistical Inference (Clark-West H1, DM, Holm &amp; 63d Block Bootstrap)</h2>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>role</th>
+      <th>comparison</th>
+      <th>test_type</th>
+      <th>n_dates</th>
+      <th>effect_msfe</th>
+      <th>hac_tstat_step12</th>
+      <th>p_value</th>
+      <th>hac_tstat_daily62</th>
+      <th>p_daily62</th>
+      <th>mean_rank_ic_or_lift</th>
+      <th>ic_ci95_lo</th>
+      <th>ic_ci95_hi</th>
+      <th>ic_boot_p_le0</th>
+      <th>holm_adjusted_p</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>PRIMARY_H1_CLARK_WEST</td>
+      <td>B_Ridge vs A'_Ridge (2023Q3-2025Q4 Non-Holdout)</td>
+      <td>Clark-West 1-sided</td>
+      <td>78</td>
+      <td>-0.0101</td>
+      <td>-0.4403</td>
+      <td>0.6701</td>
+      <td>-0.4414</td>
+      <td>0.6706</td>
+      <td>-0.1517</td>
+      <td>-0.1851</td>
+      <td>-0.0607</td>
+      <td>1.000</td>
+      <td>0.6701</td>
+    </tr>
+    <tr>
+      <td>HOLDOUT_CLARK_WEST</td>
+      <td>B_Ridge vs A'_Ridge (2026 Holdout)</td>
+      <td>Clark-West 1-sided</td>
+      <td>34</td>
+      <td>0.0263</td>
+      <td>7.2778</td>
+      <td>0.0000</td>
+      <td>1.8532</td>
+      <td>0.0319</td>
+      <td>0.0734</td>
+      <td>-0.0434</td>
+      <td>0.0823</td>
+      <td>0.618</td>
+      <td>0.0000</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_EXP_A</td>
+      <td>A_RandomForest vs Zero (2019-2025)</td>
+      <td>Diebold-Mariano 2-sided</td>
+      <td>347</td>
+      <td>-0.0027</td>
+      <td>-1.6640</td>
+      <td>0.0961</td>
+      <td>-1.6446</td>
+      <td>0.1001</td>
+      <td>0.0422</td>
+      <td>-0.0222</td>
+      <td>0.1109</td>
+      <td>0.088</td>
+      <td>0.4806</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_EXP_A</td>
+      <td>A_Ridge vs Zero (2019-2025)</td>
+      <td>Diebold-Mariano 2-sided</td>
+      <td>347</td>
+      <td>-0.0191</td>
+      <td>-4.1948</td>
+      <td>0.0000</td>
+      <td>-3.7226</td>
+      <td>0.0002</td>
+      <td>0.0170</td>
+      <td>-0.0485</td>
+      <td>0.0770</td>
+      <td>0.291</td>
+      <td>0.0002</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_ESG_VS_A_PRIME</td>
+      <td>B_RandomForest vs A_prime_RandomForest (2023Q3-2025Q4 Non-Holdout)</td>
+      <td>Diebold-Mariano 1-sided</td>
+      <td>78</td>
+      <td>-0.0003</td>
+      <td>-1.2493</td>
+      <td>0.8942</td>
+      <td>-1.1249</td>
+      <td>0.8697</td>
+      <td>0.0155</td>
+      <td>-0.0003</td>
+      <td>0.0273</td>
+      <td>0.046</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_ESG_VS_C</td>
+      <td>B_RandomForest vs C_RandomForest (2023Q3-2025Q4 Non-Holdout)</td>
+      <td>Diebold-Mariano 1-sided</td>
+      <td>78</td>
+      <td>-0.0004</td>
+      <td>-1.1066</td>
+      <td>0.8658</td>
+      <td>-1.0122</td>
+      <td>0.8443</td>
+      <td>-0.0047</td>
+      <td>-0.0207</td>
+      <td>-0.0060</td>
+      <td>1.000</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_HOLDOUT</td>
+      <td>B_RandomForest vs A_prime_RandomForest (2026 Holdout)</td>
+      <td>Diebold-Mariano 1-sided</td>
+      <td>34</td>
+      <td>-0.0020</td>
+      <td>-0.9825</td>
+      <td>0.8371</td>
+      <td>-0.8630</td>
+      <td>0.8059</td>
+      <td>0.0434</td>
+      <td>-0.0132</td>
+      <td>0.0629</td>
+      <td>0.105</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>SECONDARY_HOLDOUT</td>
+      <td>B_RandomForest vs C_RandomForest (2026 Holdout)</td>
+      <td>Diebold-Mariano 1-sided</td>
+      <td>34</td>
+      <td>-0.0016</td>
+      <td>-1.3943</td>
+      <td>0.9184</td>
+      <td>-1.0829</td>
+      <td>0.8606</td>
+      <td>0.0077</td>
+      <td>-0.0176</td>
+      <td>0.0526</td>
+      <td>0.132</td>
+      <td>1.0000</td>
+    </tr>
+  </tbody>
+</table>
 
-<h2>4. Regime Stratification (RQ3), Features &amp; Conformal 80% Uncertainty (RQ4)</h2>
+<h2>4. Experiment P: 100-Permutation Within-Year ESG Placebo</h2>
+<img src="sirps_outputs/fig4_placebo_distributions.png" alt="Placebo Test">
+<p><b>RandomForest Experiment P:</b> Real Rank-IC = 0.0562 (placebo mean = -0.0029, p = 0.000); Real RMSE = 0.18448 (placebo mean = 0.18454, p = 0.090).</p>
+
+<h2>5. Regime Stratification, Features &amp; Causal Conformal 80% Coverage</h2>
 <img src="sirps_outputs/fig3_regime_performance_and_features.png" alt="Regimes and Features">
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
+      <th>level</th>
       <th>model</th>
-      <th>regime</th>
-      <th>n_obs</th>
-      <th>rmse</th>
-      <th>mae</th>
-      <th>oos_r2</th>
-      <th>dir_acc</th>
-      <th>rank_ic</th>
+      <th>group</th>
+      <th>n_calibrated</th>
+      <th>empirical_coverage</th>
+      <th>mean_halfwidth</th>
     </tr>
   </thead>
   <tbody>
     <tr>
+      <td>regime</td>
       <td>A_RandomForest</td>
       <td>Bear</td>
-      <td>619</td>
-      <td>0.2311</td>
-      <td>0.1598</td>
-      <td>-0.1133</td>
-      <td>0.5105</td>
-      <td>-0.0211</td>
+      <td>673</td>
+      <td>0.8707</td>
+      <td>0.3289</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_RandomForest</td>
       <td>Bull</td>
-      <td>3809</td>
-      <td>0.2636</td>
-      <td>0.1988</td>
-      <td>-0.0558</td>
-      <td>0.4715</td>
-      <td>0.0526</td>
+      <td>3817</td>
+      <td>0.8171</td>
+      <td>0.3272</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_RandomForest</td>
       <td>Neutral</td>
-      <td>840</td>
-      <td>0.2612</td>
-      <td>0.1813</td>
-      <td>-0.0286</td>
-      <td>0.4845</td>
-      <td>0.0310</td>
+      <td>1087</td>
+      <td>0.8418</td>
+      <td>0.3124</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_Ridge</td>
       <td>Bear</td>
-      <td>619</td>
-      <td>0.2356</td>
-      <td>0.1621</td>
-      <td>-0.1572</td>
-      <td>0.4669</td>
-      <td>0.0310</td>
+      <td>673</td>
+      <td>0.9108</td>
+      <td>0.3712</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_Ridge</td>
       <td>Bull</td>
-      <td>3809</td>
-      <td>0.2857</td>
-      <td>0.2098</td>
-      <td>-0.2405</td>
-      <td>0.5096</td>
-      <td>-0.0118</td>
+      <td>3817</td>
+      <td>0.8287</td>
+      <td>0.3791</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_Ridge</td>
       <td>Neutral</td>
-      <td>840</td>
-      <td>0.2817</td>
-      <td>0.2103</td>
-      <td>-0.1967</td>
-      <td>0.4786</td>
-      <td>0.1093</td>
+      <td>1087</td>
+      <td>0.8684</td>
+      <td>0.3535</td>
     </tr>
     <tr>
-      <td>A_XGBoost</td>
-      <td>Bear</td>
-      <td>619</td>
-      <td>0.2296</td>
-      <td>0.1647</td>
-      <td>-0.0995</td>
-      <td>0.5541</td>
-      <td>0.0729</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>Bull</td>
-      <td>3809</td>
-      <td>0.2769</td>
-      <td>0.2080</td>
-      <td>-0.1653</td>
-      <td>0.5080</td>
-      <td>0.0973</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>Neutral</td>
-      <td>840</td>
-      <td>0.2726</td>
-      <td>0.1919</td>
-      <td>-0.1205</td>
-      <td>0.4702</td>
-      <td>0.0922</td>
-    </tr>
-    <tr>
+      <td>regime</td>
       <td>A_prime_RandomForest</td>
       <td>Bear</td>
-      <td>48</td>
-      <td>0.0841</td>
-      <td>0.0611</td>
-      <td>-0.5983</td>
-      <td>0.4583</td>
-      <td>NaN</td>
+      <td>124</td>
+      <td>0.8871</td>
+      <td>0.2433</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_prime_RandomForest</td>
       <td>Bull</td>
-      <td>687</td>
-      <td>0.1965</td>
-      <td>0.1600</td>
-      <td>-0.2004</td>
-      <td>0.4178</td>
-      <td>0.1145</td>
+      <td>751</td>
+      <td>0.7417</td>
+      <td>0.2342</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_prime_RandomForest</td>
       <td>Neutral</td>
-      <td>46</td>
-      <td>0.1552</td>
-      <td>0.1183</td>
-      <td>-0.1834</td>
-      <td>0.2391</td>
-      <td>NaN</td>
+      <td>404</td>
+      <td>0.8193</td>
+      <td>0.2453</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_prime_Ridge</td>
       <td>Bear</td>
-      <td>48</td>
-      <td>0.2493</td>
-      <td>0.1932</td>
-      <td>-13.0367</td>
-      <td>0.4583</td>
-      <td>NaN</td>
+      <td>124</td>
+      <td>0.8468</td>
+      <td>0.3029</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_prime_Ridge</td>
       <td>Bull</td>
-      <td>687</td>
-      <td>0.2750</td>
-      <td>0.2283</td>
-      <td>-1.3515</td>
-      <td>0.4833</td>
-      <td>0.3140</td>
+      <td>751</td>
+      <td>0.6578</td>
+      <td>0.2681</td>
     </tr>
     <tr>
+      <td>regime</td>
       <td>A_prime_Ridge</td>
       <td>Neutral</td>
-      <td>46</td>
-      <td>0.2801</td>
-      <td>0.1847</td>
-      <td>-2.8517</td>
-      <td>0.7174</td>
-      <td>NaN</td>
+      <td>404</td>
+      <td>0.8663</td>
+      <td>0.3210</td>
     </tr>
     <tr>
-      <td>A_prime_XGBoost</td>
-      <td>Bear</td>
-      <td>48</td>
-      <td>0.1203</td>
-      <td>0.0978</td>
-      <td>-2.2681</td>
-      <td>0.5208</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <td>A_prime_XGBoost</td>
-      <td>Bull</td>
-      <td>687</td>
-      <td>0.2092</td>
-      <td>0.1704</td>
-      <td>-0.3610</td>
-      <td>0.4498</td>
-      <td>-0.0194</td>
-    </tr>
-    <tr>
-      <td>A_prime_XGBoost</td>
-      <td>Neutral</td>
-      <td>46</td>
-      <td>0.1900</td>
-      <td>0.1490</td>
-      <td>-0.7726</td>
-      <td>0.6087</td>
-      <td>NaN</td>
-    </tr>
-  </tbody>
-</table>
-<h3>Empirical 80% Conformal Interval Coverage</h3>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th>model</th>
-      <th>covered</th>
-      <th>q80_halfwidth</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>A_RandomForest</td>
-      <td>0.8216</td>
-      <td>0.3145</td>
-    </tr>
-    <tr>
-      <td>A_Ridge</td>
-      <td>0.8390</td>
-      <td>0.3554</td>
-    </tr>
-    <tr>
-      <td>A_XGBoost</td>
-      <td>0.8183</td>
-      <td>0.3339</td>
-    </tr>
-    <tr>
-      <td>A_prime_RandomForest</td>
-      <td>0.7561</td>
-      <td>0.2362</td>
-    </tr>
-    <tr>
-      <td>A_prime_Ridge</td>
-      <td>0.7821</td>
-      <td>0.3284</td>
-    </tr>
-    <tr>
-      <td>A_prime_XGBoost</td>
-      <td>0.7680</td>
-      <td>0.2526</td>
-    </tr>
-    <tr>
+      <td>regime</td>
       <td>B_RandomForest</td>
-      <td>0.7624</td>
-      <td>0.2332</td>
+      <td>Bear</td>
+      <td>124</td>
+      <td>0.9113</td>
+      <td>0.2455</td>
     </tr>
     <tr>
+      <td>regime</td>
+      <td>B_RandomForest</td>
+      <td>Bull</td>
+      <td>751</td>
+      <td>0.7377</td>
+      <td>0.2351</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>B_RandomForest</td>
+      <td>Neutral</td>
+      <td>404</td>
+      <td>0.8342</td>
+      <td>0.2495</td>
+    </tr>
+    <tr>
+      <td>regime</td>
       <td>B_Ridge</td>
-      <td>0.7708</td>
-      <td>0.5656</td>
+      <td>Bear</td>
+      <td>124</td>
+      <td>0.8871</td>
+      <td>0.5022</td>
     </tr>
     <tr>
-      <td>B_XGBoost</td>
-      <td>0.7715</td>
-      <td>0.2546</td>
+      <td>regime</td>
+      <td>B_Ridge</td>
+      <td>Bull</td>
+      <td>751</td>
+      <td>0.6138</td>
+      <td>0.3029</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>B_Ridge</td>
+      <td>Neutral</td>
+      <td>404</td>
+      <td>0.9827</td>
+      <td>0.5715</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_RandomForest</td>
+      <td>Bear</td>
+      <td>124</td>
+      <td>0.8952</td>
+      <td>0.2432</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_RandomForest</td>
+      <td>Bull</td>
+      <td>751</td>
+      <td>0.7390</td>
+      <td>0.2330</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_RandomForest</td>
+      <td>Neutral</td>
+      <td>404</td>
+      <td>0.8342</td>
+      <td>0.2466</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_Ridge</td>
+      <td>Bear</td>
+      <td>124</td>
+      <td>0.9194</td>
+      <td>0.6403</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_Ridge</td>
+      <td>Bull</td>
+      <td>751</td>
+      <td>0.5859</td>
+      <td>0.3669</td>
+    </tr>
+    <tr>
+      <td>regime</td>
+      <td>C_Ridge</td>
+      <td>Neutral</td>
+      <td>404</td>
+      <td>0.9431</td>
+      <td>0.7212</td>
     </tr>
   </tbody>
 </table>

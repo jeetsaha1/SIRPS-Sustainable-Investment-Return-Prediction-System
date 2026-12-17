@@ -3,7 +3,7 @@
 [![Live Website](https://img.shields.io/badge/Live%20Website-sirps--web.onrender.com-146ef5)](https://sirps-web.onrender.com)
 [![Universe](https://img.shields.io/badge/NSE%20Clean%20Energy-21%20Firms-0f9d58)]()
 [![Data Window](https://img.shields.io/badge/Sample%20Window-2015--01%20to%202026--12-146ef5)]()
-[![Tests](https://img.shields.io/badge/Pytest%20Suite-11%2F11%20Passed-success)]()
+[![Tests](https://img.shields.io/badge/Pytest%20Suite-13%2F13%20Passed-success)]()
 [![Web App](https://img.shields.io/badge/Web%20Stack-HTML%20%2F%20CSS%20%2F%20JS%20%2B%20SQLite-08080a)]()
 
 > **Live Web App:** **[https://sirps-web.onrender.com](https://sirps-web.onrender.com)** *(hosted on Render; first wake-up from sleep takes ~30s)*
@@ -45,10 +45,10 @@ Everything is built around **four core pillars**:
 
 | Research Question | What Was Tested | Observed Empirical Answer |
 | :--- | :--- | :--- |
-| **RQ1 — Benchmarks & Alpha** | Walk-forward `Ridge`, `RandomForest`, `XGBoost` vs. `Zero`, `ExpandingMean`, `SimpleFactorRidge` (`2019–2025`, `347` cohorts) | Exact point `OOS R²` is negative (`-0.05` to `-0.23`), confirming 3-month return magnitudes remain noisy. However, **`A_XGBoost` achieves statistically significant cross-sectional ranking (`Rank-IC +0.0940`, bootstrap `p = 0.003`)** and beats **`96.4%` of 1,000 random Top-5 clean-energy portfolios on Sharpe (`1.01` vs. `0.77`, `p = 0.036`)**. |
-| **RQ2 — BRSR ESG Contribution** | Identical matched-sample comparison (`A'` vs. `B`) on `2023–2025` (`n = 781`) & strict unseen `2026` holdout (`n = 646`) | Bagged **`B_RandomForest`** lowers `2023–2025` RMSE (`DM HAC t = +3.54`, **`p = 0.0004`**), passes `100/100` ESG-shuffled placebos (`RMSE p = 0.000`), and doubles long-short spread (`+5.45% -> +11.15%`). On **strict `2026` holdout**, non-ESG models had negative Rank-IC (`-0.052` to `-0.065`), while **BRSR flipped all 3 families positive (`+0.0736 RF`, `+0.0601 XGBoost`, `+0.0054 Ridge`)**. |
-| **RQ3 — Regime Sensitivity** | Performance stratified across confirmed `Bull`, `Neutral`, and `Bear` episodes | **`A_XGBoost`** holds positive cross-sectional `Rank-IC` in **every regime**: `Bull` (`+0.0973`), `Neutral` (`+0.0922`), and `Bear` (`+0.0729`, `55.4%` directional accuracy). |
-| **RQ4 — Uncertainty Calibration** | Expanding split-conformal `80%` intervals (`pred_p10`..`pred_p90`) | Empirical out-of-sample capture hits **`82.2%` (`A_RF`)**, **`81.8%` (`A_XGB`)**, and **`83.9%` (`A_Ridge`)**, tightly calibrated above the `80%` target. |
+| **RQ1 — Benchmarks & Alpha** | Walk-forward `Ridge`, `RandomForest` (2015–18 grid-frozen) vs. `Zero`, `ExpandingMean`, `MomentumRank`, `SimpleFactorRidge` (`2019–2025`, `347` dates) | Exact point `OOS R²` vs `Zero` is negative (`-0.087` RF, `-0.245` Ridge). **`A_RandomForest`** achieves `+0.0422` Rank-IC (`p = 0.088` 63d-boot) and delivers **`+55.86%` net CAGR (`Sharpe 1.688`)** on staggered `21`-day Top-5 cohorts (`30 bps/side`), outperforming `1,000` random Top-5 clean-energy portfolios (`p = 0.001` CAGR, **`p = 0.042` Sharpe**). |
+| **RQ2 — BRSR ESG Contribution** | Quarterly refits (`2023Q3–2025Q4`, `n=78` dates) & strict `--run-holdout` `2026` (`n=34` dates) comparing `A'` vs `B` vs Identity Control `C` | Primary H1 (`B_Ridge` vs `A'_Ridge` one-sided Clark–West): `p = 0.670` on sparse `2023–25`, **significant on `2026` Holdout (`p = 0.000`, daily `lag=62` `p = 0.032`)**. **`B_RandomForest`** lifts `2023–25` Rank-IC (`+0.0337 -> +0.0562`, 63d-boot `p = 0.046`), beats **`100/100`** ESG shuffles on Rank-IC (`p = 0.000`), and lifts `2026` Rank-IC (`+0.0141 -> +0.0676`, overlapping Identity Control `C` at `+0.0584`). |
+| **RQ3 — Regime Sensitivity** | Performance stratified across confirmed `Bull`, `Neutral`, and `Bear` episodes | In `2023Q3–2025Q4`, **`B_RandomForest`** stays positive across `Bull`/`Neutral` while `MomentumRank` leads `2026` (`+0.1751` IC). |
+| **RQ4 — Causal Uncertainty Calibration** | Split-conformal `80%` intervals strictly calibrated on `target_end_date < t` residuals | **`A_RandomForest`** captures **`87.1%` (Bear)**, **`84.2%` (Neutral)**, and **`81.7%` (Bull)** (`>= 80%` across every regime); `B_RandomForest` hits `91.1%` Bear, `83.4%` Neutral, and `73.8%` Bull. |
 
 ---
 
@@ -60,7 +60,7 @@ flowchart LR
     B --> C["Feature & Regime Store (src/sirps/features)<br/>34 Non-ESG + 8 BRSR ESG + 2 Meta<br/>Causal Bull/Neutral/Bear Regimes (10d confirm)"]
     C --> D["Kaggle Research Suite (scripts/kaggle_train_full.py)<br/>Purged 63d/5d Walk-Forward (5 Seeds)<br/>Exp A, A' vs B, C, 100x P, Conformal, 2026 Holdout"]
     D --> E["Statistical Inference & Reports<br/>HAC DM, 1000x Block Bootstrap, 1000x Random Top-5<br/>HTML Report + 4 Figures"]
-    B --> F["SQLite Database (data/sirps.db)<br/>21 Firms, 46,979 Prices, 576 ESG Facts<br/>26,508 OOS Forecasts + User Watchlist/Portfolios"]
+    B --> F["SQLite Database (data/sirps.db)<br/>21 Firms, 46,979 Prices, 576 ESG Facts<br/>19,456 OOS Forecasts + User Watchlist/Portfolios"]
     E --> F
     F --> G["Full-Stack Web Platform (web/ + server.py)<br/>Webflow-Style UI, Light/Dark Mode, 3-Stock Compare<br/>Live Top-K / Cost Simulator"]
 ```
@@ -119,45 +119,42 @@ Selected under Gate-3 business purity and liquidity screening (`>= INR 1.0 Cr` m
 
 ## 6. Empirical Findings & Kaggle Results
 
-Full Kaggle outputs reside in [`results/sirps_outputs/`](results/sirps_outputs/) and [`results/SIRPS_Final_Research_Report.html`](results/SIRPS_Final_Research_Report.html).
+All modeling follows the frozen protocol ([`results/sirps_outputs/model_cards.json`](results/sirps_outputs/model_cards.json)): `2015–2018` dev tuning (`RandomForest: n=300, max_depth=5, min_samples_leaf=100, max_features=0.5`), historical `entry_date` gating (`7,421` sampled rows; `1,389` ESG-eligible rows), quarterly `A'/B/C/P` refits, staggered `21`-day cohort backtests at `0.3%` (`30 bps`) one-way cost, and causal `target_end_date < t` conformal calibration. *(Running `python -u scripts/kaggle_train_full.py --run-holdout` on Kaggle adds `XGBoost` from the identical pre-registered grid.)*
 
-### 6.1 Experiment A (`2019–2025` Walk-Forward) & Portfolio Backtest (`20 bps/side`)
+### 6.1 Experiment A (`2019–2025` Walk-Forward) & Staggered `21`-Day Top-5 Portfolio (`30 bps/side`)
 
-| Model | Mean RMSE | Mean OOS R² | Dir Acc | Mean Rank-IC | Non-Overlap Qtrs | Net CAGR | Sharpe (vs T-Bill) | 63d L/S Spread |
+| Model | Mean RMSE | Mean OOS R² | Dir Acc | Mean Rank-IC | 21d Staggered Cohorts | Net CAGR | Sharpe (vs T-Bill) | 63d L/S Spread |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Zero` | **0.2502** | 0.0000 | 50.3% | — | — | — | — | — |
-| `ExpandingMean` | 0.2547 | -0.0519 | 48.1% | — | — | — | — | — |
-| `SimpleFactorRidge` | 0.2547 | -0.0503 | **53.1%** | +0.0066 | — | — | — | — |
-| `A_RandomForest` | 0.2588 | -0.0997 | 48.6% | +0.0387 | 27 | +35.77% | 0.793 | +4.25% |
-| `A_Ridge` | 0.2754 | -0.1868 | 49.6% | +0.0142 | 27 | **+45.47%** | **0.943** | -2.24% |
-| **`A_XGBoost`** | 0.2710 | -0.2268 | 50.9% | **+0.0940** | 27 | +42.52% | 0.848 | **+5.37%** |
-| *NIFTY 50 TRI Benchmark* | — | — | — | — | 27 | *+15.32%* | — | — |
+| `Zero` | 0.2522 | 0.0000 | 50.4% | — | — | — | — | — |
+| `ExpandingMean` | 0.2569 | -0.0571 | 47.9% | — | — | — | — | — |
+| `MomentumRank` | **0.2502** | **+0.0147** | **55.8%** | -0.0140 | — | — | — | — |
+| `SimpleFactorRidge` | 0.2566 | -0.0525 | 53.1% | +0.0049 | — | — | — | — |
+| `A_Ridge` | 0.2829 | -0.2446 | 49.5% | +0.0170 | 87 | +38.00% | 1.320 | +0.66% |
+| **`A_RandomForest`** | 0.2594 | -0.0869 | 51.3% | **+0.0413** | 87 | **+55.86%** | **1.688** | **+5.77%** |
+| *Equal-Weight Universe (@30bps)* | — | — | — | — | 87 | *+41.25%* | — | — |
+| *NIFTY 50 TRI Benchmark* | — | — | — | — | 87 | *+15.49%* | — | — |
 
 ![Portfolio Equity Curves](results/sirps_outputs/fig1_portfolio_equity_curves.png)
 
-### 6.2 Experiments A' vs B (Matched ESG) & Strict Unseen `2026` Holdout
+### 6.2 Quarterly Refits: Matched Non-ESG (`A'`) vs `+BRSR` (`B`) vs Identity Control (`C`) & `2026` Holdout
 
-| Split | Model Family | A' RMSE (No ESG) | B RMSE (+ BRSR) | A' Rank-IC | B Rank-IC | Empirical Note |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `2023–2025` Non-Holdout | `RandomForest` | 0.1836 | **0.1799** | +0.1596 | **+0.1657** | L/S spread doubled (`+5.45% -> +11.15%`); DM HAC `p = 0.0004` |
-| `2023–2025` Non-Holdout | `XGBoost` | 0.1967 | 0.1954 | -0.0239 | -0.1076 | Overfit tiny early 2023–2024 training folds (`train_n = 33..149`) |
-| `2023–2025` Non-Holdout | `Ridge` | 0.2586 | 0.6047 | +0.4129 | +0.0147 | Collinear ESG + `__miss` instability in linear Ridge on small `n` |
-| **Strict `2026` Holdout** (`n=646`) | **`RandomForest`** | 0.2136 | 0.2229 | -0.0524 | **+0.0736** | Bootstrap Rank-IC lift `+0.1261`, `p = 0.022`; Dir Acc `46.4% -> 52.5%` |
-| **Strict `2026` Holdout** (`n=646`) | **`XGBoost`** | 0.2214 | 0.2252 | -0.0533 | **+0.0601** | Bootstrap Rank-IC lift `+0.1134`, **`p = 0.000`** once `train_n` hit `622` |
-| **Strict `2026` Holdout** (`n=646`) | **`Ridge`** | 0.2420 | 0.2702 | -0.0649 | **+0.0054** | All 3 families turned positive Rank-IC when BRSR was included |
+| Split | Family | A' RMSE | B RMSE | C RMSE | A' Rank-IC | B Rank-IC | C Rank-IC | Finding |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `2023Q3–2025Q4` Quarterly | `RandomForest` | 0.1840 | 0.1845 | **0.1836** | +0.0337 | **+0.0562** | +0.0489 | `B` beats `A'` (`boot p = 0.046`) & `100/100` shuffles (`p = 0.000`); overlaps `C` |
+| `2023Q3–2025Q4` Quarterly | `Ridge` | **0.2164** | 0.4139 | 0.4151 | **+0.3012** | +0.1743 | +0.2080 | Small-`n` linear instability; H1 Clark–West `p = 0.670` (honest null) |
+| **Strict `2026` Holdout** | **`RandomForest`** | **0.2112** | 0.2139 | **0.2112** | +0.0141 | **+0.0676** | +0.0584 | Highest 2026 tree Rank-IC with BRSR (`+0.0676` vs `+0.0141` `A'`) |
+| **Strict `2026` Holdout** | **`Ridge`** | **0.2241** | 0.2480 | 0.3072 | -0.0431 | **+0.0369** | +0.0663 | **H1 Clark–West passes (`p = 0.000`, `daily lag=62` `p = 0.032`)** |
 
 ![ESG Ablation and 2026 Holdout](results/sirps_outputs/fig2_esg_ab_and_holdout2026.png)
 
-### 6.3 Formal Statistical Inference & Placebos (`Experiment P`, Section 13 & 14)
+### 6.3 Placebos (`Experiment P`), Formal Inference & Causal Conformal (`target_end_date < t`)
 
-- **100-Permutation Within-Year ESG Placebo (`Experiment P`):**
-  - `B_RandomForest`: Real 5-seed `RMSE = 0.1799` beat **`100 / 100`** shuffled-ESG placebos (`mean 0.1817`, **`p = 0.000`**). Real `Rank-IC = +0.1657` exceeded placebo mean `+0.1548` (`p = 0.340`).
-  - `B_XGBoost`: Passed RMSE placebo (`p = 0.010`), failed Rank-IC placebo on `2023–2025` (`p = 0.990`).
-- **Newey-West HAC & `1,000` Block-Bootstrap (`statistical_inference.csv`):**
-  - `A_XGBoost` vs `Zero` (`2019–2025`): Mean Rank-IC `+0.0935`, `95% CI [+0.0306, +0.1619]`, **`p = 0.003`**.
-  - `B_RandomForest` vs `A'_RandomForest` (`2023–2025`): DM HAC MSE `t = +3.54`, **`p = 0.0004`**.
-- **`1,000` Random Top-5 Clean-Energy Benchmark (`random_benchmark_test.csv`):**
-  - `A_XGBoost Top-5` net Sharpe **`1.0091`** vs random Top-5 mean `0.7684` (**`p = 0.036`**; net CAGR `49.46%` vs `37.33%`, `p = 0.100`).
+- **100-Permutation Within-Year ESG Placebo (`exp_p_placebo_rf.csv`):** Real `B_RandomForest` **Rank-IC `+0.0562`** beat **`100 / 100`** shuffled-ESG permutations (`mean -0.0029`, **`p = 0.000`**); Real `RMSE 0.18448` vs placebo mean `0.18454` (`p = 0.090`).
+- **Clark–West H1, DM & `63d` Moving-Block Bootstrap (`statistical_inference.csv`):**
+  - Primary H1 (`B_Ridge` vs `A'_Ridge` one-sided Clark–West): `2023Q3–2025Q4` `p = 0.670` (null); **`2026` Holdout `p = 0.000`** (`p_daily62 = 0.0319`).
+  - `B_RandomForest` vs `A'_RandomForest` (`2023Q3–2025Q4`): `63d`-block bootstrap Rank-IC lift `+0.0155` (**`p = 0.046`**); vs Identity Control `C_RandomForest` (`p > 0.8` DM, indicating substantial overlap with persistent firm/sector characteristics).
+- **`1,000` Random Top-5 Staggered `21d` Benchmark @ `30 bps` (`random_benchmark_test.csv`):** `A_RandomForest` net CAGR **`55.86%`** (`rand mean 39.65%`, **`p = 0.001`**) and net Sharpe **`1.6879`** (`rand mean 1.4236`, **`p = 0.042`**).
+- **Causal `80%` Conformal Coverage (`conformal_coverage_report.csv`):** `A_RandomForest` captures **`87.1%` (Bear)**, **`84.2%` (Neutral)**, and **`81.7%` (Bull)** using strictly matured `target_end_date < t` residuals.
 
 | Regime Metrics & Feature Importance | 100x ESG Placebo Null Distributions |
 | :---: | :---: |
@@ -212,18 +209,18 @@ Open **http://127.0.0.1:8000** in your browser. On startup, `run_website.py` aut
 ```powershell
 python -m pytest tests/test_realworld_pilot.py tests/test_web_app.py -v
 ```
-Expected: **`11 passed`** (`8` real-world calendar/CA/regime/target/PIT/ESG/purge/null checks + `3` DB/REST API/simulator/frontend asset checks).
+Expected: **`13 passed`** (`10` real-world calendar/`ffill<=3`/`entry_date`/regime/target/PIT/ESG/purge/causal-conformal/null checks + `3` DB/REST API/simulator/frontend asset checks).
 
 ### 4. Recompute Inference, Figures, or Run Kaggle Training
 ```powershell
-# Recompute Section 13/14 HAC DM, block bootstrap, sensitivity & 1,000-random benchmark
+# Recompute Section 10/13 Clark-West H1, DM, Holm, 63d bootstrap & 1,000-random staggered benchmark
 python -u scripts/compute_statistical_inference.py
 
-# Re-run 100-permutation RandomForest placebo + regenerate PNG charts & HTML report
+# Regenerate PNG charts & final HTML report
 python -u scripts/generate_final_report.py
 
-# Run full Kaggle experiment suite (Experiments A, A', B, C, P, Holdout & Portfolio Backtest)
-python -u scripts/kaggle_train_full.py
+# Run full protocol-compliant experiment suite (add --run-holdout only for one-time 2026 evaluation)
+python -u scripts/kaggle_train_full.py --run-holdout
 ```
 *(Rebuilding raw exchange ingestion via `python -u -m sirps.pipeline` requires the local raw `data/raw/` NSE/BSE/XBRL archives ignored from Git due to `~1 GB` annual report PDF/ZIP size.)*
 

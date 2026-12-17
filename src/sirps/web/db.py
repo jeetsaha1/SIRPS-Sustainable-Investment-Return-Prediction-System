@@ -296,6 +296,8 @@ def build_database(db_path: Path = DB_PATH, force_refresh: bool = False) -> dict
             "statistical_inference": SIRPS_OUT_DIR / "statistical_inference.csv",
             "random_benchmark_test": SIRPS_OUT_DIR / "random_benchmark_test.csv",
             "portfolio_sensitivity": SIRPS_OUT_DIR / "portfolio_sensitivity.csv",
+            "conformal_coverage_report": SIRPS_OUT_DIR / "conformal_coverage_report.csv",
+            "regime_stratified_metrics": SIRPS_OUT_DIR / "regime_stratified_metrics.csv",
         }
         for tname, path in csv_map.items():
             if path.exists():

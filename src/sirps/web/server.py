@@ -35,9 +35,9 @@ def _rows_to_dicts(rows) -> list[dict[str, Any]]:
 
 def _simulate_strategy(
     conn,
-    model_name: str = "A_XGBoost",
+    model_name: str = "A_RandomForest",
     top_k: int = 5,
-    cost_bps: float = 20.0,
+    cost_bps: float = 30.0,
     include_holdout: bool = False,
     min_esg_cov: float = 0.0,
 ) -> dict[str, Any]:
@@ -216,14 +216,15 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                            FROM companies WHERE has_esg=1 ORDER BY esg_coverage_ratio DESC, COALESCE(esg_renewable_share, 0) DESC LIMIT 6"""
                     ).fetchall()
                 )
-                # Latest cohort model top picks (as of latest scored date in oos_predictions)
-                latest_pred_dt = conn.execute("SELECT MAX(date) FROM oos_predictions WHERE model='A_XGBoost'").fetchone()[0]
+                # Latest cohort model top picks (prefer A_XGBoost if present, else A_RandomForest)
+                lead_mod = "A_XGBoost" if conn.execute("SELECT 1 FROM oos_predictions WHERE model='A_XGBoost' LIMIT 1").fetchone() else "A_RandomForest"
+                latest_pred_dt = conn.execute("SELECT MAX(date) FROM oos_predictions WHERE model=?", (lead_mod,)).fetchone()[0]
                 top_xgb = _rows_to_dicts(
                     conn.execute(
                         """SELECT o.company_id, c.name, o.yhat, o.pred_p10, o.pred_p90, o.y_excess, o.regime
                            FROM oos_predictions o JOIN companies c ON o.company_id=c.company_id
-                           WHERE o.model='A_XGBoost' AND o.date=? ORDER BY o.yhat DESC LIMIT 5""",
-                        (latest_pred_dt,),
+                           WHERE o.model=? AND o.date=? ORDER BY o.yhat DESC LIMIT 5""",
+                        (lead_mod, latest_pred_dt),
                     ).fetchall()
                 )
                 self._send_json({
@@ -239,6 +240,7 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                     "regime_distribution": reg_counts,
                     "momentum_leaders": leaders,
                     "esg_leaders": esg_leaders,
+                    "lead_model": lead_mod,
                     "latest_xgb_cohort_date": latest_pred_dt,
                     "top_xgb_cohort": top_xgb,
                 })
@@ -331,7 +333,7 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                     conn.execute(
                         """SELECT date, model, fold, is_holdout, regime, yhat, pred_p10, pred_p90, y_excess
                            FROM oos_predictions
-                           WHERE company_id = ? AND model IN ('A_XGBoost', 'A_RandomForest', 'B_RandomForest')
+                           WHERE company_id = ? AND model IN ('A_XGBoost', 'A_RandomForest', 'B_RandomForest', 'C_RandomForest')
                            ORDER BY date ASC, model ASC""",
                         (sym,),
                     ).fetchall()
@@ -449,9 +451,9 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/simulate":
-                model_name = str(body.get("model_name", "A_XGBoost"))
+                model_name = str(body.get("model_name", "A_RandomForest"))
                 top_k = int(body.get("top_k", 5))
-                cost_bps = float(body.get("cost_bps", 20.0))
+                cost_bps = float(body.get("cost_bps", 30.0))
                 include_holdout = bool(body.get("include_holdout", False))
                 min_esg_cov = float(body.get("min_esg_cov", 0.0))
                 save_name = str(body.get("save_name", "")).strip()

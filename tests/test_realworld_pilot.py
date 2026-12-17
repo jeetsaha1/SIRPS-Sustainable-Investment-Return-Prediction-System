@@ -120,3 +120,31 @@ def test_permuted_target_null_signal():
     pred = m.predict(X[split:])
     corr = np.corrcoef(pred, y_perm[split:])[0, 1]
     assert abs(corr) < 0.25
+
+
+def test_company_master_entry_dates_and_price_ffill_limit():
+    cm = pd.read_parquet(PROCESSED_DIR / "company_master.parquet")
+    assert cm["entry_date"].notna().all(), "All companies must have documented entry_date"
+    px = pd.read_parquet(INTERIM_DIR / "prices_daily.parquet")
+    for _, grp in px.groupby("company_id"):
+        # Max consecutive True in price_ffill_flag <= 3
+        s = grp.sort_values("date")["price_ffill_flag"].astype(int)
+        streaks = s.groupby((s != s.shift()).cumsum()).sum()
+        assert int(streaks.max()) <= 3
+
+
+def test_conformal_calibration_causality():
+    oos_p = PROJECT_ROOT / "results" / "sirps_outputs" / "oos_predictions.parquet"
+    if not oos_p.exists():
+        return
+    oos = pd.read_parquet(oos_p)
+    sub = oos[oos["model"] == "A_RandomForest"].sort_values("date")
+    first_dt = sub["date"].min()
+    # Early uncalibrated dates (<20 matured priors with target_end_date < t) must remain NaN
+    assert sub.loc[sub["date"] == first_dt, "q80_halfwidth"].isna().all()
+    # Every calibrated interval must satisfy that >=20 priors have target_end_date < t
+    cal_rows = sub.dropna(subset=["q80_halfwidth"])
+    if not cal_rows.empty:
+        first_cal_dt = cal_rows["date"].min()
+        priors = sub[(sub["date"] < first_cal_dt) & (sub["target_end_date"] < first_cal_dt)]
+        assert len(priors) >= 20

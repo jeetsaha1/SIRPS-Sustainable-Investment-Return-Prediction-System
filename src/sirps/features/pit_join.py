@@ -36,10 +36,18 @@ def build_model_dataset(warmup_days: int = 252, sample_every: int = 5) -> dict:
     )
     df["feature_asof_date"] = df["date"]
 
-    # Drop 252-day warm-up per company
+    # Drop 252-day warm-up per company and enforce documented company_master historical entry_date
     df = df.sort_values(["company_id", "trading_day_index"]).reset_index(drop=True)
     df["company_day_idx"] = df.groupby("company_id").cumcount()
-    post_warmup = df[df["company_day_idx"] >= warmup_days].copy()
+    cm_path = PROCESSED_DIR / "company_master.parquet"
+    if cm_path.exists():
+        cm = pd.read_parquet(cm_path)[["company_id", "entry_date"]].rename(columns={"entry_date": "cm_entry_date"})
+        df = df.merge(cm, on="company_id", how="left")
+        elig_mask = df["cm_entry_date"].isna() | (df["date"] >= df["cm_entry_date"])
+        df = df.drop(columns=["cm_entry_date"])
+    else:
+        elig_mask = pd.Series(True, index=df.index)
+    post_warmup = df[(df["company_day_idx"] >= warmup_days) & elig_mask].copy()
 
     save_dual(post_warmup, PROCESSED_DIR / "model_dataset_daily")
 

@@ -195,12 +195,12 @@
     "latest_confirmed_regime": "Neutral"
   },
   "dataset_info": {
-    "daily_post_warmup_rows": 41687,
-    "matured_daily_rows": 40343,
-    "sampled_model_rows": 8057,
+    "daily_post_warmup_rows": 38504,
+    "matured_daily_rows": 37160,
+    "sampled_model_rows": 7421,
     "sampled_date_min": "2015-01-16",
     "sampled_date_max": "2026-09-02",
-    "esg_eligible_sampled_rows": 1484
+    "esg_eligible_sampled_rows": 1389
   },
   "pilot_fold_metrics_rows": 28,
   "kaggle_bundle_files": [

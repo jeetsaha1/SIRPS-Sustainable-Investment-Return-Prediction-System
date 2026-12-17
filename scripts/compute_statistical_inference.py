@@ -1,4 +1,4 @@
-"""Compute Section 13 formal statistical inference (HAC DM + block bootstrap) and Section 14 portfolio sensitivity / 1,000-random benchmarks."""
+"""Compute Plan Sec 10 H1 (one-sided Clark-West on Ridge), Sec 13 (date-aggregated HAC lag=62 / 63d block bootstrap + Holm adjustment), and Sec 14 (1,000 random staggered 21d Top-5 portfolios @ 30 bps)."""
 
 from __future__ import annotations
 
@@ -13,17 +13,16 @@ MKT_PATH = Path("data/interim/market_daily.parquet")
 OUT_DIR = Path("results/sirps_outputs")
 
 
-def newey_west_tstat(diff: np.ndarray, max_lag: int = 12) -> tuple[float, float, float]:
-    """Return (mean_diff, HAC_tstat, two_sided_p) using Bartlett kernel Newey-West SE."""
+def newey_west_tstat(diff: np.ndarray, max_lag: int = 12) -> tuple[float, float, float, float]:
+    """Return (mean_diff, HAC_tstat, one_sided_p_gt0, two_sided_p) with Bartlett kernel."""
     d = np.asarray(diff, dtype=float)
     d = d[np.isfinite(d)]
     n = len(d)
     if n < 5:
-        return float("nan"), float("nan"), float("nan")
+        return float("nan"), float("nan"), float("nan"), float("nan")
     mu = float(np.mean(d))
     u = d - mu
-    gamma0 = float(np.dot(u, u) / n)
-    var = gamma0
+    var = float(np.dot(u, u) / n)
     L = min(max_lag, n - 1)
     for lag in range(1, L + 1):
         w = 1.0 - lag / (L + 1.0)
@@ -31,184 +30,219 @@ def newey_west_tstat(diff: np.ndarray, max_lag: int = 12) -> tuple[float, float,
         var += 2.0 * w * cov
     se = math.sqrt(max(var, 1e-18) / n)
     t_stat = mu / se
+    p_one = float(1.0 - norm.cdf(t_stat))
     p_two = float(2.0 * (1.0 - norm.cdf(abs(t_stat))))
-    return mu, float(t_stat), p_two
+    return mu, float(t_stat), p_one, p_two
 
 
-def cohort_rank_ic(df_sub: pd.DataFrame) -> pd.DataFrame:
+def holm_adjust(p_vals: list[float]) -> list[float]:
+    """Holm-Bonferroni step-down adjusted p-values (Plan Sec 13)."""
+    indexed = [(i, p) for i, p in enumerate(p_vals) if pd.notna(p)]
+    indexed.sort(key=lambda x: x[1])
+    m = len(indexed)
+    out = [float("nan")] * len(p_vals)
+    running_max = 0.0
+    for rank, (orig_i, p) in enumerate(indexed):
+        adj = min(1.0, (m - rank) * p)
+        running_max = max(running_max, adj)
+        out[orig_i] = running_max
+    return out
+
+
+def date_aggregate(df_sub: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for dt, grp in df_sub.groupby("date", sort=True):
-        if len(grp) < 5 or grp["yhat"].nunique() < 2 or grp["y_excess"].nunique() < 2:
+        if len(grp) < 4:
             continue
-        r, _ = spearmanr(grp["yhat"], grp["y_excess"])
-        mse_m = float(np.mean((grp["yhat"] - grp["y_excess"]) ** 2))
-        mse_z = float(np.mean((0.0 - grp["y_excess"]) ** 2))
-        if pd.notna(r):
-            rows.append({"date": dt, "rank_ic": float(r), "mse_model": mse_m, "mse_zero": mse_z})
+        r = float("nan")
+        if len(grp) >= 5 and grp["yhat"].nunique() >= 2 and grp["y_excess"].nunique() >= 2:
+            rv, _ = spearmanr(grp["yhat"], grp["y_excess"])
+            if pd.notna(rv):
+                r = float(rv)
+        rows.append({
+            "date": dt,
+            "n_firms": len(grp),
+            "mse_model": float(np.mean((grp["yhat"] - grp["y_excess"]) ** 2)),
+            "mse_zero": float(np.mean(grp["y_excess"] ** 2)),
+            "rank_ic": r,
+            "yhat_arr": grp.sort_values("company_id")["yhat"].values,
+            "y_arr": grp.sort_values("company_id")["y_excess"].values,
+        })
     return pd.DataFrame(rows)
 
 
-def block_bootstrap_ic(ics: np.ndarray, n_boot: int = 1000, block_len: int = 13, seed: int = 42) -> tuple[float, float, float, float]:
-    arr = np.asarray(ics, dtype=float)
-    n = len(arr)
+def block_bootstrap(arr: np.ndarray, n_boot: int = 1000, block_len: int = 13, seed: int = 42) -> tuple[float, float, float, float]:
+    """63-trading-day moving-block bootstrap (~13 5d rebalance steps = 65 trading days)."""
+    vals = np.asarray(arr, dtype=float)
+    vals = vals[np.isfinite(vals)]
+    n = len(vals)
     if n < 5:
         return float("nan"), float("nan"), float("nan"), float("nan")
     rng = np.random.default_rng(seed)
-    means = []
     b = min(block_len, n)
     n_blocks = int(math.ceil(n / b))
+    means = []
     for _ in range(n_boot):
         starts = rng.integers(0, max(1, n - b + 1), size=n_blocks)
-        sample = np.concatenate([arr[s:s + b] for s in starts])[:n]
-        means.append(float(np.mean(sample)))
+        samp = np.concatenate([vals[s: s + b] for s in starts])[:n]
+        means.append(float(np.mean(samp)))
     ms = np.asarray(means)
-    return float(np.mean(arr)), float(np.percentile(ms, 2.5)), float(np.percentile(ms, 97.5)), float(np.mean(ms <= 0.0))
+    return float(np.mean(vals)), float(np.percentile(ms, 2.5)), float(np.percentile(ms, 97.5)), float(np.mean(ms <= 0.0))
 
 
 def run_inference() -> pd.DataFrame:
     oos = pd.read_parquet(OOS_PATH)
+    mkt = pd.read_parquet(MKT_PATH)
+    cal_dates = sorted(mkt["date"].unique().tolist())
     rows = []
 
-    # 1. Experiment A models (non-holdout 2019-2025) vs Zero benchmark + Rank-IC bootstrap
-    for mod in ["A_XGBoost", "A_RandomForest", "A_Ridge"]:
-        sub = oos[(oos["model"] == mod) & (~oos["is_holdout"])]
-        cs = cohort_rank_ic(sub)
-        dm_mean, dm_t, dm_p = newey_west_tstat(cs["mse_zero"].values - cs["mse_model"].values, max_lag=12)
-        ic_m, ic_lo, ic_hi, p_ic = block_bootstrap_ic(cs["rank_ic"].values)
-        rows.append({
-            "comparison": f"{mod} vs Zero (2019-2025)",
-            "n_dates": len(cs),
-            "mean_mse_gain": dm_mean,
-            "dm_hac_tstat": dm_t,
-            "dm_two_sided_p": dm_p,
-            "mean_rank_ic": ic_m,
-            "ic_ci95_lo": ic_lo,
-            "ic_ci95_hi": ic_hi,
-            "ic_boot_p_le0": p_ic,
-        })
-
-    # 2. Matched A' vs B (2023-2025 Non-Holdout and Strict 2026 Holdout)
-    for label, is_ho in [("2023-2025 Non-Holdout", False), ("2026 Holdout", True)]:
-        for fam in ["RandomForest", "XGBoost"]:
-            sub_a = oos[(oos["model"] == f"A_prime_{fam}") & (oos["is_holdout"] == is_ho)]
-            sub_b = oos[(oos["model"] == f"B_{fam}") & (oos["is_holdout"] == is_ho)]
-            ca = cohort_rank_ic(sub_a).rename(columns={"rank_ic": "ic_a", "mse_model": "mse_a"})
-            cb = cohort_rank_ic(sub_b).rename(columns={"rank_ic": "ic_b", "mse_model": "mse_b"})
-            m = ca[["date", "ic_a", "mse_a"]].merge(cb[["date", "ic_b", "mse_b"]], on="date", how="inner")
-            dm_m, dm_t, dm_p = newey_west_tstat(m["mse_a"].values - m["mse_b"].values, max_lag=6 if is_ho else 12)
-            ic_m, ic_lo, ic_hi, p_ic = block_bootstrap_ic((m["ic_b"] - m["ic_a"]).values, block_len=4 if is_ho else 10)
+    # Primary H1: One-sided Clark-West on Ridge (A'_Ridge vs B_Ridge, matched sample non-holdout & 2026 holdout)
+    for split_lbl, is_ho in [("2023Q3-2025Q4 Non-Holdout", False), ("2026 Holdout", True)]:
+        sub_a = oos[(oos["model"] == "A_prime_Ridge") & (oos["is_holdout"] == is_ho)]
+        sub_b = oos[(oos["model"] == "B_Ridge") & (oos["is_holdout"] == is_ho)]
+        if not sub_a.empty and not sub_b.empty:
+            ca = date_aggregate(sub_a).rename(columns={"mse_model": "mse_a", "yhat_arr": "yhat_a", "rank_ic": "ic_a"})
+            cb = date_aggregate(sub_b).rename(columns={"mse_model": "mse_b", "yhat_arr": "yhat_b", "rank_ic": "ic_b"})
+            m = ca[["date", "mse_a", "yhat_a", "ic_a"]].merge(cb[["date", "mse_b", "yhat_b", "ic_b"]], on="date", how="inner")
+            cw_adj = np.asarray([float(np.mean((r.yhat_a - r.yhat_b) ** 2)) for r in m.itertuples()], dtype=float)
+            f_cw = (m["mse_a"].values - m["mse_b"].values) + cw_adj
+            # Compute HAC both at step lag=12 (=60 trading days) and mapped onto daily calendar with lag=62
+            mu_cw, t_cw, p_one_cw, _ = newey_west_tstat(f_cw, max_lag=min(12, max(2, len(m) // 3)))
+            daily_s = pd.DataFrame({"date": m["date"], "f": f_cw}).set_index("date").reindex(cal_dates)["f"].fillna(0.0).values
+            _, t_cw62, p_one_cw62, _ = newey_west_tstat(daily_s, max_lag=62)
+            ic_m, ic_lo, ic_hi, p_ic = block_bootstrap((m["ic_b"] - m["ic_a"]).values, block_len=13)
             rows.append({
-                "comparison": f"B_{fam} vs A'_{fam} ({label})",
+                "role": "PRIMARY_H1_CLARK_WEST" if not is_ho else "HOLDOUT_CLARK_WEST",
+                "comparison": f"B_Ridge vs A'_Ridge ({split_lbl})",
+                "test_type": "Clark-West 1-sided",
                 "n_dates": len(m),
-                "mean_mse_gain": dm_m,
-                "dm_hac_tstat": dm_t,
-                "dm_two_sided_p": dm_p,
-                "mean_rank_ic": ic_m,
+                "effect_msfe": mu_cw,
+                "hac_tstat_step12": t_cw,
+                "p_value": p_one_cw,
+                "hac_tstat_daily62": t_cw62,
+                "p_daily62": p_one_cw62,
+                "mean_rank_ic_or_lift": ic_m,
                 "ic_ci95_lo": ic_lo,
                 "ic_ci95_hi": ic_hi,
                 "ic_boot_p_le0": p_ic,
             })
 
-    df_inf = pd.DataFrame(rows)
+    # Secondary non-nested comparisons (DM on A models vs Zero; B vs A' and B vs C identity control)
+    sec_comps = []
+    for mod in [m for m in ("A_RandomForest", "A_XGBoost", "A_Ridge") if m in oos["model"].values]:
+        sub = oos[(oos["model"] == mod) & (~oos["is_holdout"])]
+        cs = date_aggregate(sub)
+        mu, t_s, _, p_two = newey_west_tstat(cs["mse_zero"].values - cs["mse_model"].values, max_lag=12)
+        daily_s = pd.DataFrame({"date": cs["date"], "f": cs["mse_zero"].values - cs["mse_model"].values}).set_index("date").reindex(cal_dates)["f"].fillna(0.0).values
+        _, t62, _, p62 = newey_west_tstat(daily_s, max_lag=62)
+        ic_m, ic_lo, ic_hi, p_ic = block_bootstrap(cs["rank_ic"].values, block_len=13)
+        sec_comps.append({
+            "role": "SECONDARY_EXP_A",
+            "comparison": f"{mod} vs Zero (2019-2025)",
+            "test_type": "Diebold-Mariano 2-sided",
+            "n_dates": len(cs), "effect_msfe": mu,
+            "hac_tstat_step12": t_s, "p_value": p_two,
+            "hac_tstat_daily62": t62, "p_daily62": p62,
+            "mean_rank_ic_or_lift": ic_m, "ic_ci95_lo": ic_lo, "ic_ci95_hi": ic_hi, "ic_boot_p_le0": p_ic,
+        })
+
+    for split_lbl, is_ho in [("2023Q3-2025Q4 Non-Holdout", False), ("2026 Holdout", True)]:
+        for fam in ("RandomForest", "XGBoost"):
+            for base_tag in ("A_prime", "C"):
+                m1_name, m2_name = f"{base_tag}_{fam}", f"B_{fam}"
+                sub1 = oos[(oos["model"] == m1_name) & (oos["is_holdout"] == is_ho)]
+                sub2 = oos[(oos["model"] == m2_name) & (oos["is_holdout"] == is_ho)]
+                if sub1.empty or sub2.empty:
+                    continue
+                c1 = date_aggregate(sub1).rename(columns={"mse_model": "mse_1", "ic": "ic1", "rank_ic": "ic_1"})
+                c2 = date_aggregate(sub2).rename(columns={"mse_model": "mse_2", "ic": "ic2", "rank_ic": "ic_2"})
+                m = c1[["date", "mse_1", "ic_1"]].merge(c2[["date", "mse_2", "ic_2"]], on="date", how="inner")
+                diff = m["mse_1"].values - m["mse_2"].values
+                mu, t_s, p_one, _ = newey_west_tstat(diff, max_lag=min(12, max(2, len(m) // 3)))
+                daily_s = pd.DataFrame({"date": m["date"], "f": diff}).set_index("date").reindex(cal_dates)["f"].fillna(0.0).values
+                _, t62, p62, _ = newey_west_tstat(daily_s, max_lag=62)
+                ic_m, ic_lo, ic_hi, p_ic = block_bootstrap((m["ic_2"] - m["ic_1"]).values, block_len=13)
+                sec_comps.append({
+                    "role": "SECONDARY_HOLDOUT" if is_ho else f"SECONDARY_ESG_VS_{base_tag.upper()}",
+                    "comparison": f"{m2_name} vs {m1_name} ({split_lbl})",
+                    "test_type": "Diebold-Mariano 1-sided",
+                    "n_dates": len(m), "effect_msfe": mu,
+                    "hac_tstat_step12": t_s, "p_value": p_one,
+                    "hac_tstat_daily62": t62, "p_daily62": p62,
+                    "mean_rank_ic_or_lift": ic_m, "ic_ci95_lo": ic_lo, "ic_ci95_hi": ic_hi, "ic_boot_p_le0": p_ic,
+                })
+
+    if sec_comps:
+        adj_ps = holm_adjust([r["p_value"] for r in sec_comps])
+        for r, ap in zip(sec_comps, adj_ps):
+            r["holm_adjusted_p"] = ap
+    for r in rows:
+        r["holm_adjusted_p"] = r["p_value"]  # Primary pre-specified H1 not Holm-penalized
+
+    df_inf = pd.DataFrame(rows + sec_comps)
     df_inf.to_csv(OUT_DIR / "statistical_inference.csv", index=False)
     return df_inf
 
 
-def run_random_portfolio_and_sensitivity() -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_random_staggered_benchmark(n_sims: int = 1000, cost_bps: float = 30.0) -> pd.DataFrame:
+    """Plan Sec 14: 1,000 random Top-5 staggered 21-day cohort portfolios at 0.3% (30 bps) one-way cost."""
     oos = pd.read_parquet(OOS_PATH)
     mkt = pd.read_parquet(MKT_PATH)
     rf_map = mkt.set_index("date")["rbi_91d_tbill_pct"].to_dict()
 
-    # Non-overlapping quarterly dates from A_XGBoost (2019-2025)
-    sub_xgb = oos[(oos["model"] == "A_XGBoost") & (~oos["is_holdout"])].sort_values(["date", "company_id"])
-    all_dates = sorted(sub_xgb["date"].unique().tolist())
-    q_dates = all_dates[::13]
-    q_df = sub_xgb[sub_xgb["date"].isin(q_dates)].copy()
+    ref_mod = "A_XGBoost" if "A_XGBoost" in oos["model"].values else "A_RandomForest"
+    sub = oos[(oos["model"] == ref_mod) & (~oos["is_holdout"])].sort_values(["date", "company_id"])
+    launch_dates = sorted(sub["date"].unique().tolist())[::4]  # every ~21 trading days
 
-    # Exact A_XGBoost Top-5 at 20 bps/side
-    tc20 = 2.0 * 0.0020
-    real_rets, rfs = [], []
-    by_dt = []
-    for dt in q_dates:
-        grp = q_df[q_df["date"] == dt]
+    tc = 2.0 * (cost_bps / 10000.0)
+    real_63d, rf_63d, pools = [], [], []
+    for dt in launch_dates:
+        grp = sub[sub["date"] == dt]
         if len(grp) < 5:
             continue
         top5 = grp.nlargest(5, "yhat")
-        real_rets.append(float(np.mean(np.expm1(top5["y_abs"].values))) - tc20)
-        rfs.append((float(rf_map.get(dt, 6.5)) / 100.0) * (63.0 / 252.0))
-        by_dt.append(np.expm1(grp["y_abs"].values))
+        real_63d.append(float(np.mean(np.expm1(top5["y_abs"].values))) - tc)
+        rf_63d.append((float(rf_map.get(dt, 6.5)) / 100.0) * (63.0 / 252.0))
+        pools.append(np.expm1(grp["y_abs"].values))
 
-    real_arr = np.asarray(real_rets)
-    rf_arr = np.asarray(rfs)
-    n_q = len(real_arr)
-    real_cagr = float(np.prod(1.0 + real_arr) ** (4.0 / n_q) - 1.0)
-    real_ex = real_arr - rf_arr
-    real_sharpe = float((real_ex.mean() / real_ex.std(ddof=1)) * math.sqrt(4.0))
+    def _staggered_stats(cohort_63d: list[float]) -> tuple[float, float]:
+        steps, rfs = [], []
+        for i in range(len(cohort_63d)):
+            act = cohort_63d[max(0, i - 2): i + 1]
+            steps.append(float(np.mean([(1.0 + x) ** (1.0 / 3.0) - 1.0 for x in act])))
+            rfs.append(float(np.mean(rf_63d[max(0, i - 2): i + 1]) / 3.0))
+        sa = np.asarray(steps)
+        ex = sa - np.asarray(rfs)
+        nav = float(np.prod(1.0 + sa))
+        cagr = nav ** (12.0 / len(sa)) - 1.0 if nav > 0 else float("nan")
+        sh = float((ex.mean() / ex.std(ddof=1)) * math.sqrt(12.0)) if ex.std(ddof=1) > 1e-12 else float("nan")
+        return cagr, sh
 
-    # 1,000 random Top-5 equal-weight portfolios at identical 20 bps/side friction
+    real_cagr, real_sh = _staggered_stats(real_63d)
     rng = np.random.default_rng(2026)
     rand_rows = []
-    for sim_i in range(1000):
-        sim_rets = []
-        for g_arr in by_dt:
-            picks = rng.choice(g_arr, size=5, replace=False)
-            sim_rets.append(float(np.mean(picks)) - tc20)
-        ra = np.asarray(sim_rets)
-        ex = ra - rf_arr
-        cagr = float(np.prod(1.0 + ra) ** (4.0 / n_q) - 1.0)
-        sh = float((ex.mean() / ex.std(ddof=1)) * math.sqrt(4.0))
+    for i in range(n_sims):
+        r63 = [float(np.mean(rng.choice(p, size=5, replace=False))) - tc for p in pools]
+        rc, rsh = _staggered_stats(r63)
         rand_rows.append({
-            "sim_id": sim_i + 1, "rand_cagr": cagr, "rand_sharpe": sh,
-            "rand_mean_63d": float(ra.mean()),
-            "real_xgb_top5_cagr": real_cagr, "real_xgb_top5_sharpe": real_sharpe,
+            "sim_id": i + 1, "ref_model": ref_mod,
+            "rand_cagr": rc, "rand_sharpe": rsh,
+            "real_top5_cagr": real_cagr, "real_top5_sharpe": real_sh,
         })
     df_rand = pd.DataFrame(rand_rows)
     df_rand.to_csv(OUT_DIR / "random_benchmark_test.csv", index=False)
-
-    # Cost & K sensitivity grid (Section 14: K=3, 5, 8 x Cost=10, 20, 30, 50 bps)
-    sens_rows = []
-    for mod in ["A_XGBoost", "A_RandomForest", "B_RandomForest"]:
-        sub_m = oos[(oos["model"] == mod) & (~oos["is_holdout"])].sort_values(["date", "company_id"])
-        dates_m = sorted(sub_m["date"].unique().tolist())[::13]
-        for k in [3, 5, 8]:
-            for bps in [10.0, 20.0, 30.0, 50.0]:
-                tc = 2.0 * (bps / 10000.0)
-                rets, rf_s = [], []
-                for dt in dates_m:
-                    grp = sub_m[sub_m["date"] == dt]
-                    if len(grp) < k:
-                        continue
-                    top_k = grp.nlargest(k, "yhat")
-                    rets.append(float(np.mean(np.expm1(top_k["y_abs"].values))) - tc)
-                    rf_s.append((float(rf_map.get(dt, 6.5)) / 100.0) * (63.0 / 252.0))
-                ra = np.asarray(rets)
-                if len(ra) < 3:
-                    continue
-                nav = np.cumprod(1.0 + ra)
-                cagr = float(nav[-1] ** (4.0 / len(ra)) - 1.0)
-                ex = ra - np.asarray(rf_s)
-                sh = float((ex.mean() / ex.std(ddof=1)) * math.sqrt(4.0)) if ex.std(ddof=1) > 1e-12 else float("nan")
-                mdd = float((nav / np.maximum.accumulate(nav) - 1.0).min())
-                sens_rows.append({
-                    "model": mod, "top_k": k, "cost_bps": bps, "quarters": len(ra),
-                    "cagr_net": cagr, "sharpe_net": sh, "max_drawdown": mdd,
-                })
-    df_sens = pd.DataFrame(sens_rows)
-    df_sens.to_csv(OUT_DIR / "portfolio_sensitivity.csv", index=False)
-    return df_rand, df_sens
+    return df_rand
 
 
 def main():
     df_inf = run_inference()
-    df_rand, df_sens = run_random_portfolio_and_sensitivity()
-    print("=== SECTION 13: STATISTICAL INFERENCE (HAC DM & BLOCK BOOTSTRAP) ===")
-    print(df_inf.round(4).to_string(index=False))
-    p_cagr = float((df_rand["rand_cagr"] >= df_rand["real_xgb_top5_cagr"].iloc[0]).mean())
-    p_sh = float((df_rand["rand_sharpe"] >= df_rand["real_xgb_top5_sharpe"].iloc[0]).mean())
-    print(f"\n=== SECTION 14: A_XGBoost Top-5 vs 1,000 RANDOM CLEAN-ENERGY PORTFOLIOS (20 bps/side) ===")
-    print(f"Real Top-5 CAGR={df_rand['real_xgb_top5_cagr'].iloc[0]:.4f} vs Random mean={df_rand['rand_cagr'].mean():.4f} (p={p_cagr:.3f})")
-    print(f"Real Top-5 Sharpe={df_rand['real_xgb_top5_sharpe'].iloc[0]:.4f} vs Random mean={df_rand['rand_sharpe'].mean():.4f} (p={p_sh:.3f})")
-    print(f"\nSaved sensitivity grid ({len(df_sens)} rows) -> results/sirps_outputs/portfolio_sensitivity.csv")
+    df_rand = run_random_staggered_benchmark(1000, 30.0)
+    print("=== SECTION 10/13 STATISTICAL INFERENCE (CLARK-WEST / DM / HOLM / 63D BOOTSTRAP) ===")
+    print(df_inf[["role", "comparison", "test_type", "n_dates", "effect_msfe", "p_value", "p_daily62", "holm_adjusted_p", "mean_rank_ic_or_lift", "ic_boot_p_le0"]].round(4).to_string(index=False))
+    p_c = float((df_rand["rand_cagr"] >= df_rand["real_top5_cagr"].iloc[0]).mean())
+    p_s = float((df_rand["rand_sharpe"] >= df_rand["real_top5_sharpe"].iloc[0]).mean())
+    print(f"\n=== SECTION 14: {df_rand['ref_model'].iloc[0]} Top-5 Staggered 21d @ 30bps vs 1,000 Random ===")
+    print(f"Real CAGR={df_rand['real_top5_cagr'].iloc[0]:.4f} (rand={df_rand['rand_cagr'].mean():.4f}, p={p_c:.3f}) | Real Sharpe={df_rand['real_top5_sharpe'].iloc[0]:.4f} (rand={df_rand['rand_sharpe'].mean():.4f}, p={p_s:.3f})")
 
 
 if __name__ == "__main__":
