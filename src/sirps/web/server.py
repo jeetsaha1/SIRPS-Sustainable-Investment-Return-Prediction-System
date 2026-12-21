@@ -221,7 +221,8 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                 latest_pred_dt = conn.execute("SELECT MAX(date) FROM oos_predictions WHERE model=?", (lead_mod,)).fetchone()[0]
                 top_xgb = _rows_to_dicts(
                     conn.execute(
-                        """SELECT o.company_id, c.name, o.yhat, o.pred_p10, o.pred_p90, o.y_excess, o.regime
+                        """SELECT o.company_id, c.name, o.yhat, o.pred_p10, o.pred_p90, o.q80_halfwidth,
+                                  o.y_excess, (o.y_excess - o.yhat) AS pred_error, o.regime
                            FROM oos_predictions o JOIN companies c ON o.company_id=c.company_id
                            WHERE o.model=? AND o.date=? ORDER BY o.yhat DESC LIMIT 5""",
                         (lead_mod, latest_pred_dt),
@@ -331,13 +332,71 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                 )
                 oos_rows = _rows_to_dicts(
                     conn.execute(
-                        """SELECT date, model, fold, is_holdout, regime, yhat, pred_p10, pred_p90, y_excess
+                        """SELECT date, target_end_date, model, fold, is_holdout, regime,
+                                  yhat, q80_halfwidth, pred_p10, pred_p90, y_excess, y_abs, tri_log_ret_63d
                            FROM oos_predictions
-                           WHERE company_id = ? AND model IN ('A_XGBoost', 'A_RandomForest', 'B_RandomForest', 'C_RandomForest')
+                           WHERE company_id = ?
                            ORDER BY date ASC, model ASC""",
                         (sym,),
                     ).fetchall()
                 )
+                rel_map: dict[str, dict[str, Any]] = {}
+                for row in oos_rows:
+                    mod = row["model"]
+                    st = rel_map.setdefault(
+                        mod,
+                        {
+                            "model": mod,
+                            "n_obs": 0,
+                            "errs": [],
+                            "dirs": [],
+                            "in_ci": [],
+                            "halfwidths": [],
+                        },
+                    )
+                    st["n_obs"] += 1
+                    yh = row.get("yhat")
+                    ya = row.get("y_excess")
+                    p10 = row.get("pred_p10")
+                    p90 = row.get("pred_p90")
+                    hw = row.get("q80_halfwidth")
+                    if yh is not None and ya is not None:
+                        err = ya - yh
+                        row["pred_error"] = err
+                        row["abs_error"] = abs(err)
+                        st["errs"].append(err)
+                        st["dirs"].append(1.0 if ((yh >= 0 and ya >= 0) or (yh < 0 and ya < 0)) else 0.0)
+                    else:
+                        row["pred_error"] = None
+                        row["abs_error"] = None
+                    if p10 is not None and p90 is not None and ya is not None:
+                        hit = 1.0 if (p10 <= ya <= p90) else 0.0
+                        row["in_ci_80"] = bool(hit)
+                        st["in_ci"].append(hit)
+                    else:
+                        row["in_ci_80"] = None
+                    if hw is not None:
+                        st["halfwidths"].append(hw)
+
+                reliability_by_model = []
+                for mod, st in sorted(rel_map.items()):
+                    errs = st["errs"]
+                    in_ci = st["in_ci"]
+                    hws = st["halfwidths"]
+                    dirs = st["dirs"]
+                    reliability_by_model.append({
+                        "model": mod,
+                        "n_obs": st["n_obs"],
+                        "n_matured": len(errs),
+                        "rmse": float(math.sqrt(sum(e * e for e in errs) / len(errs))) if errs else None,
+                        "mae": float(sum(abs(e) for e in errs) / len(errs)) if errs else None,
+                        "mean_bias": float(sum(errs) / len(errs)) if errs else None,
+                        "dir_acc": float(sum(dirs) / len(dirs)) if dirs else None,
+                        "n_calibrated": len(in_ci),
+                        "conformal_80_capture": float(sum(in_ci) / len(in_ci)) if in_ci else None,
+                        "avg_halfwidth": float(sum(hws) / len(hws)) if hws else None,
+                    })
+
                 watch = conn.execute("SELECT * FROM watchlist_items WHERE company_id = ?", (sym,)).fetchone()
                 all_ids = [r[0] for r in conn.execute("SELECT company_id FROM companies ORDER BY company_id").fetchall()]
 
@@ -347,6 +406,7 @@ class SIRPSHandler(BaseHTTPRequestHandler):
                     "fundamentals": fund_rows,
                     "esg_facts": esg_rows,
                     "predictions": oos_rows,
+                    "reliability_by_model": _sanitize_json(reliability_by_model),
                     "watchlist_item": dict(watch) if watch else None,
                     "universe_symbols": all_ids,
                 })

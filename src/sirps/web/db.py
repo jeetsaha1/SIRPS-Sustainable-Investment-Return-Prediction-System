@@ -124,7 +124,9 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             source_doc TEXT,
             page TEXT,
             filed_timestamp TEXT,
-            available_date TEXT
+            available_date TEXT,
+            entered_by TEXT,
+            verified_by TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_esg_sym ON esg_facts(company_id, fiscal_year);
 
@@ -190,6 +192,10 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+    existing_esg_cols = {r[1] for r in conn.execute("PRAGMA table_info(esg_facts)").fetchall()}
+    for col_name in ("entered_by", "verified_by"):
+        if col_name not in existing_esg_cols:
+            conn.execute(f"ALTER TABLE esg_facts ADD COLUMN {col_name} TEXT")
     conn.commit()
 
 
@@ -205,7 +211,7 @@ def build_database(db_path: Path = DB_PATH, force_refresh: bool = False) -> dict
 
     cur = conn.execute("SELECT value FROM metadata WHERE key='seed_version'")
     row = cur.fetchone()
-    if row and row["value"] == "v1_21co" and not force_refresh:
+    if row and row["value"] == "v2_21co" and not force_refresh:
         counts = {
             t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
             for t in ("companies", "prices_daily", "market_regime_daily", "fundamentals_quarterly", "esg_facts", "oos_predictions", "watchlist_items", "saved_portfolios")
@@ -270,7 +276,7 @@ def build_database(db_path: Path = DB_PATH, force_refresh: bool = False) -> dict
             "fundamentals_quarterly", conn, if_exists="append", index=False
         )
 
-        esg[["company_id", "fiscal_year", "indicator_id", "value", "unit_raw", "unit_std", "status", "source_doc", "page", "filed_timestamp", "available_date"]].to_sql(
+        esg[["company_id", "fiscal_year", "indicator_id", "value", "unit_raw", "unit_std", "status", "source_doc", "page", "filed_timestamp", "available_date", "entered_by", "verified_by"]].to_sql(
             "esg_facts", conn, if_exists="append", index=False
         )
 
@@ -308,6 +314,26 @@ def build_database(db_path: Path = DB_PATH, force_refresh: bool = False) -> dict
                     (tname, json.dumps(records), now_str),
                 )
 
+        mc_path = SIRPS_OUT_DIR / "model_cards.json"
+        if mc_path.exists():
+            conn.execute(
+                "INSERT INTO research_tables(table_name, payload_json, updated_at) VALUES (?, ?, ?)",
+                ("model_cards", mc_path.read_text(encoding="utf-8"), now_str),
+            )
+
+        esg_src_summary = {
+            "total_facts": int(len(esg)),
+            "companies_with_facts": int(esg["company_id"].nunique()),
+            "by_status": {str(k): int(v) for k, v in esg["status"].fillna("UNKNOWN").value_counts().items()},
+            "by_verification": {str(k): int(v) for k, v in esg["verified_by"].fillna("UNKNOWN").value_counts().items()},
+            "xbrl_xml_rows": int(esg["source_doc"].fillna("").str.contains(r"\.xml", case=False, regex=True).sum()),
+            "annual_report_pdf_rows": int(esg["source_doc"].fillna("").str.contains(r"\.pdf", case=False, regex=True).sum()),
+        }
+        conn.execute(
+            "INSERT INTO research_tables(table_name, payload_json, updated_at) VALUES (?, ?, ?)",
+            ("esg_source_summary", json.dumps(esg_src_summary), now_str),
+        )
+
         # Seed 3 starter watchlist items ONLY if user hasn't created any yet
         if conn.execute("SELECT COUNT(*) FROM watchlist_items").fetchone()[0] == 0:
             starter = [
@@ -320,7 +346,7 @@ def build_database(db_path: Path = DB_PATH, force_refresh: bool = False) -> dict
                 starter,
             )
 
-        conn.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES ('seed_version', 'v1_21co')")
+        conn.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES ('seed_version', 'v2_21co')")
         conn.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES ('seeded_at', ?)", (now_str,))
 
     counts = {

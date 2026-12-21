@@ -90,6 +90,9 @@ def test_core_read_endpoints(seeded_db: Path):
     assert co["company"]["company_id"] == "BORORENEW"
     assert len(co["prices"]) > 100
     assert len(co["esg_facts"]) > 5
+    assert "verified_by" in co["esg_facts"][0] and "source_doc" in co["esg_facts"][0]
+    assert len(co["reliability_by_model"]) >= 2
+    assert any(p.get("pred_error") is not None and "in_ci_80" in p for p in co["predictions"])
 
     st, reg = _call_handler(seeded_db, "GET", "/api/regimes?days=300")
     assert st == 200
@@ -97,7 +100,7 @@ def test_core_read_endpoints(seeded_db: Path):
 
     st, res = _call_handler(seeded_db, "GET", "/api/research")
     assert st == 200
-    for key in ("exp_a_metrics", "exp_ab_comparison", "holdout_2026_metrics", "exp_p_placebo_rf", "conformal_coverage_report", "statistical_inference", "random_benchmark_test", "portfolio_sensitivity"):
+    for key in ("exp_a_metrics", "exp_ab_comparison", "holdout_2026_metrics", "exp_p_placebo_rf", "conformal_coverage_report", "statistical_inference", "random_benchmark_test", "portfolio_sensitivity", "model_cards", "esg_source_summary"):
         assert key in res and len(res[key]) > 0
 
 

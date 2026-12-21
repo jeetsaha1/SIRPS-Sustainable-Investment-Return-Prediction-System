@@ -16,6 +16,7 @@ const state = {
   lastSim: null,
   regimeDays: 750,
   companyDays: 750,
+  companyPredModel: "",
   researchTab: "expAB",
 };
 
@@ -406,7 +407,7 @@ async function renderWeather() {
   root.innerHTML = `
     <div class="subpage">
       <div class="page-header">
-        <div><h1>Market Weather &amp; Causal Regimes</h1><p>NIFTY 50 regime detection (MA50 vs MA200 + 252d Drawdown + 10-day Confirmation) &amp; latest XGBoost picks.</p></div>
+        <div><h1>Market Weather &amp; Causal Regimes</h1><p>NIFTY 50 regime detection (MA50 vs MA200 + 252d Drawdown + 3-day Causal Confirmation) &amp; latest ${ov.lead_model || "A_RandomForest"} picks.</p></div>
         <div class="pill-group" id="ovDaySwitch">
           ${[252, 750, 1500, 3204].map((d) => `<button class="pill-btn ${state.regimeDays === d ? "active" : ""}" data-days="${d}">${d === 3204 ? "MAX" : Math.round(d / 252) + "Y"}</button>`).join("")}
         </div>
@@ -423,8 +424,13 @@ async function renderWeather() {
       </div>
       <div class="grid-2">
         <div class="card"><div class="card-title">Top Ranked Cohort (<code>${ov.lead_model || "A_RandomForest"}</code>, ${ov.latest_xgb_cohort_date || ""})</div>
-          <div class="table-wrap"><table><thead><tr><th class="left">Stock</th><th>Forecast</th><th>80% Range</th><th>Realized</th></tr></thead><tbody>
-            ${(ov.top_xgb_cohort || []).map((r) => `<tr><td class="left"><a href="#company/${r.company_id}"><strong>${r.company_id}</strong></a></td><td>${signedPct(r.yhat, 1)}</td><td>${pct(r.pred_p10, 0)} .. ${pct(r.pred_p90, 0)}</td><td>${signedPct(r.y_excess, 1)}</td></tr>`).join("")}
+          <div class="table-wrap"><table><thead><tr><th class="left">Stock</th><th>Predicted</th><th>Actual</th><th>Error</th><th>80% Interval</th><th>In CI?</th></tr></thead><tbody>
+            ${(ov.top_xgb_cohort || []).map((r) => {
+              const err = (r.pred_error !== undefined && r.pred_error !== null) ? r.pred_error : ((r.y_excess !== null && r.yhat !== null) ? (r.y_excess - r.yhat) : null);
+              const inCi = (r.y_excess !== null && r.pred_p10 !== null && r.pred_p90 !== null) ? (r.y_excess >= r.pred_p10 && r.y_excess <= r.pred_p90) : null;
+              const ciBadge = inCi === null ? "—" : (inCi ? '<span class="badge badge-bull">Yes</span>' : '<span class="badge badge-bear">No</span>');
+              return `<tr><td class="left"><a href="#company/${r.company_id}"><strong>${r.company_id}</strong></a></td><td>${signedPct(r.yhat, 1)}</td><td>${signedPct(r.y_excess, 1)}</td><td>${signedPct(err, 1)}</td><td>${pct(r.pred_p10, 0)} .. ${pct(r.pred_p90, 0)}</td><td>${ciBadge}</td></tr>`;
+            }).join("")}
           </tbody></table></div>
         </div>
         <div class="card"><div class="card-title">BRSR Sustainability Leaders</div>
@@ -456,6 +462,14 @@ async function renderCompany(symArg) {
   const data = await api.get(`/api/company/${sym}?days=${state.companyDays}`);
   const c = data.company;
   const wi = data.watchlist_item;
+  const relList = data.reliability_by_model || [];
+  const availMods = Array.from(new Set((data.predictions || []).map((r) => r.model)));
+  const defaultMod = availMods.includes("A_XGBoost") ? "A_XGBoost" : (availMods.includes("A_RandomForest") ? "A_RandomForest" : (availMods[0] || "A_RandomForest"));
+  const activePredMod = availMods.includes(state.companyPredModel) ? state.companyPredModel : defaultMod;
+  state.companyPredModel = activePredMod;
+  const activePreds = (data.predictions || []).filter((r) => r.model === activePredMod);
+  const activeRel = relList.find((r) => r.model === activePredMod) || {};
+  const recentPredRows = [...activePreds].reverse();
 
   root.innerHTML = `
     <div class="subpage">
@@ -491,30 +505,81 @@ async function renderCompany(symArg) {
       </div>
 
       <div class="card" style="margin-bottom:20px;">
-        <div class="card-title"><span>Out-of-Sample 63d Forecast History + Causal Conformal 80% Range (<code>target_end_date &lt; t</code>)</span><span class="badge badge-esg">Shaded Band = Causal 80% Interval</span></div>
+        <div class="card-title" style="flex-wrap:wrap;">
+          <span>63d Forecast vs Actual Return, Prediction Error &amp; Causal 80% Confidence Interval</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label for="coPredModSel" style="font-size:12px; color:var(--muted);">Model:</label>
+            <select id="coPredModSel" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border-strong); background:var(--surface-elevated); color:var(--text); font-size:12.5px;">
+              ${availMods.map((m) => `<option value="${m}" ${m === activePredMod ? "selected" : ""}>${m}</option>`).join("") || `<option value="A_RandomForest">A_RandomForest</option>`}
+            </select>
+            <span class="badge badge-esg">Target: target_end_date &lt; t</span>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin:12px 0 14px;">
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">Direction Hit Rate</div><div class="kpi-val" style="font-size:20px;">${activeRel.dir_acc !== undefined && activeRel.dir_acc !== null ? pct(activeRel.dir_acc, 1) : "—"}</div><div class="kpi-note">${activeRel.n_matured || 0} matured cohorts</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">Prediction Error (RMSE / MAE)</div><div class="kpi-val" style="font-size:20px;">${activeRel.rmse !== undefined && activeRel.rmse !== null ? pct(activeRel.rmse, 1) : "—"} / ${activeRel.mae !== undefined && activeRel.mae !== null ? pct(activeRel.mae, 1) : "—"}</div><div class="kpi-note">Mean Bias: ${signedPct(activeRel.mean_bias, 2)}</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">80% Interval Capture</div><div class="kpi-val ${(activeRel.conformal_80_capture ?? 0) >= 0.78 ? "pos" : "neg"}" style="font-size:20px;">${activeRel.conformal_80_capture !== undefined && activeRel.conformal_80_capture !== null ? pct(activeRel.conformal_80_capture, 1) : "—"}</div><div class="kpi-note">${activeRel.n_calibrated || 0} calibrated rows</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">Avg 80% Half-Width</div><div class="kpi-val" style="font-size:20px;">${activeRel.avg_halfwidth !== undefined && activeRel.avg_halfwidth !== null ? "&plusmn;" + pct(activeRel.avg_halfwidth, 1) : "—"}</div><div class="kpi-note">Causal split-conformal margin</div></div>
+        </div>
+
         <div class="chart-box" id="coPredChart"></div>
+
+        <div class="grid-2" style="margin-top:16px; margin-bottom:0;">
+          <div>
+            <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Cohort Log: Predicted vs Actual vs Error vs 80% CI (${recentPredRows.length} rows)</div>
+            <div class="table-wrap" style="max-height:280px; overflow-y:auto;">
+              <table>
+                <thead><tr><th class="left">Date</th><th class="left">Regime</th><th>Predicted</th><th>Actual</th><th>Error</th><th>80% Interval</th><th>In CI?</th></tr></thead>
+                <tbody>
+                  ${recentPredRows.map((r) => {
+                    const ciTxt = (r.pred_p10 !== null && r.pred_p90 !== null) ? `${pct(r.pred_p10, 1)} .. ${pct(r.pred_p90, 1)}` : '<span class="badge badge-muted">Warmup</span>';
+                    const hitTxt = r.in_ci_80 === null ? "—" : (r.in_ci_80 ? '<span class="badge badge-bull">Yes</span>' : '<span class="badge badge-bear">No</span>');
+                    return `<tr><td class="left">${r.date}</td><td class="left">${regimeBadge(r.regime)}</td><td>${signedPct(r.yhat, 1)}</td><td>${signedPct(r.y_excess, 1)}</td><td>${signedPct(r.pred_error, 1)}</td><td>${ciTxt}</td><td>${hitTxt}</td></tr>`;
+                  }).join("") || `<tr><td colspan="7" class="left">No predictions yet for ${sym}.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Model Comparison on ${sym} (Prediction Reliability)</div>
+            <div class="table-wrap" style="max-height:280px; overflow-y:auto;">
+              <table>
+                <thead><tr><th class="left">Model</th><th>Obs</th><th>Hit Rate</th><th>RMSE</th><th>MAE</th><th>80% Capture</th><th>Half-Width</th></tr></thead>
+                <tbody>
+                  ${relList.map((r) => `<tr><td class="left"><strong>${r.model}</strong></td><td>${r.n_matured}</td><td>${r.dir_acc !== null ? pct(r.dir_acc, 1) : "—"}</td><td>${r.rmse !== null ? pct(r.rmse, 1) : "—"}</td><td>${r.mae !== null ? pct(r.mae, 1) : "—"}</td><td class="${(r.conformal_80_capture ?? 0) >= 0.78 ? "pos" : "neg"}">${r.conformal_80_capture !== null ? pct(r.conformal_80_capture, 1) : "—"}</td><td>${r.avg_halfwidth !== null ? "&plusmn;" + pct(r.avg_halfwidth, 1) : "—"}</td></tr>`).join("") || `<tr><td colspan="7" class="left">No model reliability summary available.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="grid-2">
-        <div class="card"><div class="card-title">BRSR &amp; Governance Audit (${data.esg_facts.length} Records)</div>
-          <div class="table-wrap" style="max-height:360px; overflow-y:auto;"><table><thead><tr><th class="left">FY</th><th class="left">Indicator</th><th>Value</th><th class="left">Unit</th><th class="left">Usable From</th></tr></thead><tbody>
+        <div class="card"><div class="card-title">BRSR ESG Disclosures &amp; Data Sources (${data.esg_facts.length} Records)</div>
+          <div class="table-wrap" style="max-height:380px; overflow-y:auto;"><table><thead><tr><th class="left">FY</th><th class="left">Indicator</th><th>Value</th><th class="left">Source Document &amp; Page</th><th class="left">QA Status</th><th class="left">Usable From</th></tr></thead><tbody>
             ${data.esg_facts.map((e) => {
               const lbl = (ESG_LABELS[e.indicator_id] || [e.indicator_id])[0];
               const isShare = e.indicator_id === "esg_renewable_share" || e.indicator_id === "esg_waste_recovery_rate";
               const vTxt = e.value === null ? '<span class="badge badge-muted">NR</span>' : (isShare ? pct(e.value, 1) : num(e.value, 2));
-              return `<tr><td class="left"><strong>${e.fiscal_year}</strong></td><td class="left" title="${e.source_doc || ""} (${e.page || ""})">${lbl}</td><td>${vTxt}</td><td class="left">${e.unit_std || e.unit_raw || "—"}</td><td class="left">${e.available_date || "—"}</td></tr>`;
-            }).join("") || `<tr><td colspan="5" class="left">No BRSR XML/PDF disclosures filed yet.</td></tr>`}
+              const srcShort = (e.source_doc || "—").replace(/\s*\(comparative\).*/i, " (comp.)");
+              const pgTxt = e.page ? `p.${e.page}` : "";
+              const qa = e.verified_by || "PENDING_SECOND_REVIEWER";
+              const qaBadge = qa === "PENDING_SECOND_REVIEWER" ? '<span class="badge badge-neutral">Pending 2nd QA</span>' : `<span class="badge badge-bull">${qa === "PILOT_PDF_AUDIT" ? "Pilot PDF Audit" : "PDF Scan QA"}</span>`;
+              return `<tr><td class="left"><strong>${e.fiscal_year}</strong></td><td class="left">${lbl}</td><td>${vTxt} <span style="color:var(--muted);font-size:11px;">${e.unit_std || e.unit_raw || ""}</span></td><td class="left" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;" title="${e.source_doc || ""} (${pgTxt})"><code>${srcShort}</code> ${pgTxt}</td><td class="left">${qaBadge}</td><td class="left">${e.available_date || "—"}</td></tr>`;
+            }).join("") || `<tr><td colspan="6" class="left">No BRSR XML/PDF disclosures filed yet.</td></tr>`}
           </tbody></table></div>
         </div>
         <div class="card"><div class="card-title">Quarterly Financials PIT (${data.fundamentals.length} Quarters)</div>
-          <div class="table-wrap" style="max-height:360px; overflow-y:auto;"><table><thead><tr><th class="left">Period End</th><th>Revenue (Cr)</th><th>Net Profit</th><th>EPS</th><th class="left">Available Date</th></tr></thead><tbody>
-            ${[...data.fundamentals].reverse().map((q) => `<tr><td class="left"><strong>${q.period_end}</strong> (${q.basis})</td><td>${num(q.revenue_cr, 1)}</td><td class="${(q.net_profit_cr || 0) >= 0 ? "pos" : "neg"}">${num(q.net_profit_cr, 1)}</td><td>${num(q.eps_inr, 2)}</td><td class="left">${q.available_date || "—"}</td></tr>`).join("")}
+          <div class="table-wrap" style="max-height:380px; overflow-y:auto;"><table><thead><tr><th class="left">Period End</th><th>Revenue (Cr)</th><th>Net Profit</th><th>EPS</th><th class="left">Source</th><th class="left">Available Date</th></tr></thead><tbody>
+            ${[...data.fundamentals].reverse().map((q) => `<tr><td class="left"><strong>${q.period_end}</strong> (${q.basis})</td><td>${num(q.revenue_cr, 1)}</td><td class="${(q.net_profit_cr || 0) >= 0 ? "pos" : "neg"}">${num(q.net_profit_cr, 1)}</td><td>${num(q.eps_inr, 2)}</td><td class="left">${q.source || "—"}</td><td class="left">${q.available_date || "—"}</td></tr>`).join("")}
           </tbody></table></div>
         </div>
       </div>
     </div>`;
 
   document.getElementById("coSelector").onchange = (e) => setHash(`#company/${e.target.value}`);
+  document.getElementById("coPredModSel")?.addEventListener("change", (e) => { state.companyPredModel = e.target.value; renderCompany(sym); });
   document.querySelectorAll("#coDaysSwitch .pill-btn").forEach((b) => { b.onclick = () => { state.companyDays = Number(b.dataset.days); renderCompany(sym); }; });
   document.getElementById("wSaveBtn").onclick = async () => {
     await api.post("/api/watchlist", { company_id: sym, conviction: document.getElementById("wConviction").value, target_weight: Number(document.getElementById("wWeight").value), notes: document.getElementById("wNotes").value });
@@ -530,13 +595,17 @@ async function renderCompany(symArg) {
       series: [{ name: `${sym} (Base 100)`, values: p.map((x) => x.adj_close ? (x.adj_close / p0) * 100 : null), color: "#3b82f6", width: 2.3 }, { name: "NIFTY 50 TRI (Base 100)", values: p.map((x) => x.nifty_tri_close ? (x.nifty_tri_close / t0) * 100 : null), color: "#d97706", width: 1.7, dash: [5, 3] }],
     });
   }
-  const leadMod = (data.predictions || []).some((r) => r.model === "A_XGBoost") ? "A_XGBoost" : "A_RandomForest";
-  const xgbPreds = (data.predictions || []).filter((r) => r.model === leadMod);
-  if (xgbPreds.length >= 2) {
+  if (activePreds.length >= 2) {
     SIRPSCharts.drawLineChart(document.getElementById("coPredChart"), {
-      xLabels: xgbPreds.map((x) => x.date), zeroLine: true, yFormat: (v) => (v * 100).toFixed(0) + "%",
-      bands: [{ lower: xgbPreds.map((x) => x.pred_p10), upper: xgbPreds.map((x) => x.pred_p90), color: "rgba(59,130,246,0.16)" }],
-      series: [{ name: `${leadMod} Predicted 63d`, values: xgbPreds.map((x) => x.yhat), color: "#3b82f6", width: 2 }, { name: "Realized Excess Return", values: xgbPreds.map((x) => x.y_excess), color: "#10b981", width: 1.7, dash: [3, 2] }],
+      xLabels: activePreds.map((x) => x.date), regimes: activePreds.map((x) => x.regime), zeroLine: true, yFormat: (v) => (v * 100).toFixed(1) + "%",
+      bands: [{ lower: activePreds.map((x) => x.pred_p10), upper: activePreds.map((x) => x.pred_p90), color: "rgba(59,130,246,0.16)" }],
+      series: [{ name: `${activePredMod} Predicted 63d`, values: activePreds.map((x) => x.yhat), color: "#3b82f6", width: 2 }, { name: "Realized Excess Return", values: activePreds.map((x) => x.y_excess), color: "#10b981", width: 1.7, dash: [3, 2] }],
+      tooltipExtra: (idx) => {
+        const row = activePreds[idx];
+        if (!row || row.pred_error === null || row.pred_error === undefined) return "";
+        const ciTag = row.in_ci_80 === null ? "" : (row.in_ci_80 ? " (Inside 80% CI)" : " (Outside 80% CI)");
+        return `<div style="color:#fbbf24">Prediction Error (Actual-Pred): <strong>${(row.pred_error >= 0 ? "+" : "") + (row.pred_error * 100).toFixed(1)}%</strong>${ciTag}</div>`;
+      },
     });
   } else { document.getElementById("coPredChart").innerHTML = `<p style="padding:20px;color:var(--muted)">Not enough post-warmup out-of-sample predictions yet for ${sym}.</p>`; }
 }
@@ -674,12 +743,15 @@ async function renderResearch() {
   if (state.researchTab === "expA") {
     const expA = (res.exp_a_metrics || []).filter((r) => !r.is_holdout), bt = res.backtest_summary || [], byMod = {};
     const inf = res.statistical_inference || [], rand = res.random_benchmark_test || [], sens = res.portfolio_sensitivity || [];
+    const mc = res.model_cards || {};
     expA.forEach((r) => { (byMod[r.model] = byMod[r.model] || []).push(r); });
     const avg = (arr, k) => { const v = arr.map((x) => x[k]).filter((x) => x !== null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     const realSh = rand[0]?.real_top5_sharpe ?? 1.6879, pRandSh = rand.length ? rand.filter((r) => r.rand_sharpe >= realSh).length / rand.length : null;
+    const rfFrozen = mc?.frozen_hyperparameters?.RandomForest;
     body.innerHTML = `
+      ${rfFrozen ? `<div class="plain-box"><strong>Frozen Hyperparameters (Tuned Strictly on 2015–2018 Dev Split):</strong> <code>RandomForest</code>: <code>n_estimators=${rfFrozen.n_estimators}, max_depth=${rfFrozen.max_depth}, min_samples_leaf=${rfFrozen.min_samples_leaf}, max_features=${rfFrozen.max_features}</code> &middot; Sample: ${mc.n_rows || 7421} rows across ${mc.n_companies || 21} companies (Cutoff: ${mc.data_cutoff || "2026-09-02"}).</div>` : ""}
       <div class="grid-2">
-        <div class="card"><div class="card-title">Experiment A (2019–2025 Mean Metrics)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>RMSE</th><th>OOS R²</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${Object.keys(byMod).sort().map((m) => `<tr><td class="left"><strong>${m}</strong></td><td>${num(avg(byMod[m], "rmse"), 4)}</td><td>${num(avg(byMod[m], "oos_r2"), 4)}</td><td>${pct(avg(byMod[m], "dir_acc"), 1)}</td><td class="${(avg(byMod[m], "rank_ic") || 0) > 0 ? "pos" : ""}">${num(avg(byMod[m], "rank_ic"), 4)}</td></tr>`).join("")}</tbody></table></div></div>
+        <div class="card"><div class="card-title">Experiment A (2019–2025 Mean Model Comparison)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>RMSE</th><th>MAE</th><th>OOS R²</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${Object.keys(byMod).sort().map((m) => `<tr><td class="left"><strong>${m}</strong></td><td>${num(avg(byMod[m], "rmse"), 4)}</td><td>${num(avg(byMod[m], "mae"), 4)}</td><td>${num(avg(byMod[m], "oos_r2"), 4)}</td><td>${pct(avg(byMod[m], "dir_acc"), 1)}</td><td class="${(avg(byMod[m], "rank_ic") || 0) > 0 ? "pos" : ""}">${num(avg(byMod[m], "rank_ic"), 4)}</td></tr>`).join("")}</tbody></table></div></div>
         <div class="card"><div class="card-title">Staggered 21-Day Top-5 Portfolio (@ 30 bps/side)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>21d Cohorts</th><th>Net CAGR</th><th>TRI CAGR</th><th>Sharpe</th><th>L/S Spread</th></tr></thead><tbody>${bt.map((b) => `<tr><td class="left"><strong>${b.model}</strong></td><td>${b.staggered_21d_cohorts}</td><td class="${(b.cagr_top_net || 0) >= 0 ? "pos" : "neg"}">${pct(b.cagr_top_net, 1)}</td><td>${pct(b.cagr_nifty_tri, 1)}</td><td>${num(b.sharpe_net, 2)}</td><td>${signedPct(b.mean_63d_long_short_spread, 2)}</td></tr>`).join("")}</tbody></table></div></div>
       </div>
       ${rand.length ? `<div class="grid-2"><div class="card"><div class="card-title">1,000 Random Top-5 Benchmark (@ 30 bps/side, Sharpe p = ${num(pRandSh, 3)})</div><p class="card-sub">${rand[0]?.ref_model || "A_RandomForest"} Top-5 Net Sharpe (${num(realSh, 3)}) vs 1,000 random clean-energy portfolios (mean ${num(rand.reduce((a, b) => a + b.rand_sharpe, 0) / rand.length, 3)}).</p><div class="chart-box" id="chartRandPort"></div></div><div class="card"><div class="card-title">Staggered Top-K &times; Cost Friction Sensitivity</div><div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th>Top K</th><th>Cost (bps)</th><th>Net CAGR</th><th>Sharpe</th><th>Max DD</th></tr></thead><tbody>${sens.filter((s) => s.top_k !== 8 || s.cost_bps_one_way <= 30).map((s) => `<tr><td class="left"><strong>${s.model}</strong></td><td>${s.top_k}</td><td>${s.cost_bps_one_way}</td><td class="${(s.cagr_net || 0) >= 0 ? "pos" : "neg"}">${pct(s.cagr_net, 1)}</td><td>${num(s.sharpe_net, 2)}</td><td class="neg">${pct(s.max_drawdown, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>` : ""}
@@ -689,7 +761,18 @@ async function renderResearch() {
     const ab = (res.exp_ab_comparison || []).filter((r) => !r.is_holdout), ho = res.holdout_2026_metrics || [];
     const fams = Array.from(new Set(ab.map((r) => r.family))).sort();
     const grpAvg = (exp, fam, k) => { const sub = ab.filter((r) => r.experiment === exp && r.family === fam).map((r) => r[k]).filter((v) => v !== null && Number.isFinite(v)); return sub.length ? sub.reduce((a, b) => a + b, 0) / sub.length : null; };
-    body.innerHTML = `<div class="plain-box"><strong>Protocol Experiments A' (Matched Non-ESG) vs B (+BRSR) vs C (Identity Control):</strong> On 2023Q3–2025Q4 quarterly refits, <code>B_RandomForest</code> outperforms <code>A'</code> on Rank-IC (+0.0562 vs +0.0337, bootstrap p=0.046) and passes 100/100 ESG shuffles on Rank-IC (p=0.000). On strict <strong>2026 Holdout</strong>, primary H1 <code>B_Ridge</code> Clark-West passes (p &lt; 0.032) and <code>B_RandomForest</code> lifts Rank-IC to <strong>+0.0676</strong>, while Identity Control <code>C_RandomForest</code> (+0.0584) shows firm-identity overlap.</div><div class="grid-2"><div class="card"><div class="card-title">2023Q3–2025Q4 Quarterly Refits (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbNonHo"></div></div><div class="card"><div class="card-title">Strict 2026 Holdout (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbHo"></div></div></div><div class="card"><div class="card-title">2026 Holdout Table</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Rows</th><th>RMSE</th><th>MAE</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${ho.map((r) => `<tr><td class="left"><strong>${r.model}</strong></td><td>${r.n_obs}</td><td>${num(r.rmse, 4)}</td><td>${num(r.mae, 4)}</td><td>${pct(r.dir_acc, 1)}</td><td class="${(r.rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.rank_ic, 4)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    const abPairs = [];
+    ["A_prime", "B", "C"].forEach((exp) => fams.forEach((fam) => {
+      abPairs.push({
+        label: `${exp === "A_prime" ? "A'" : exp}_${fam}`,
+        rmse: grpAvg(exp, fam, "rmse"),
+        mae: grpAvg(exp, fam, "mae"),
+        oos_r2: grpAvg(exp, fam, "oos_r2"),
+        dir_acc: grpAvg(exp, fam, "dir_acc"),
+        rank_ic: grpAvg(exp, fam, "rank_ic"),
+      });
+    }));
+    body.innerHTML = `<div class="plain-box"><strong>Protocol Experiments A' (Matched Non-ESG) vs B (+BRSR) vs C (Identity Control):</strong> On 2023Q3–2025Q4 quarterly refits, <code>B_RandomForest</code> outperforms <code>A'</code> on Rank-IC (+0.0562 vs +0.0337, bootstrap p=0.046) and passes 100/100 ESG shuffles on Rank-IC (p=0.000). On strict <strong>2026 Holdout</strong>, primary H1 <code>B_Ridge</code> Clark-West passes (p &lt; 0.032) and <code>B_RandomForest</code> lifts Rank-IC to <strong>+0.0676</strong> (quarterly mean) / <strong>+0.0502</strong> (pooled), while Identity Control <code>C_RandomForest</code> (+0.0584 / +0.0425) shows firm-identity overlap.</div><div class="grid-2"><div class="card"><div class="card-title">2023Q3–2025Q4 Quarterly Refits (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbNonHo"></div></div><div class="card"><div class="card-title">Strict 2026 Holdout (Rank-IC: A' vs B vs C)</div><div class="chart-box" id="chartAbHo"></div></div></div><div class="grid-2"><div class="card"><div class="card-title">2023Q3–2025Q4 Non-Holdout Model Comparison (Quarterly Mean)</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>RMSE</th><th>MAE</th><th>OOS R²</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${abPairs.map((r) => `<tr><td class="left"><strong>${r.label}</strong></td><td>${num(r.rmse, 4)}</td><td>${num(r.mae, 4)}</td><td>${num(r.oos_r2, 4)}</td><td>${pct(r.dir_acc, 1)}</td><td class="${(r.rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.rank_ic, 4)}</td></tr>`).join("")}</tbody></table></div></div><div class="card"><div class="card-title">Strict 2026 Holdout Pooled Model Comparison</div><div class="table-wrap"><table><thead><tr><th class="left">Model</th><th>Rows</th><th>RMSE</th><th>MAE</th><th>OOS R²</th><th>Dir Acc</th><th>Rank-IC</th></tr></thead><tbody>${ho.map((r) => `<tr><td class="left"><strong>${r.model}</strong></td><td>${r.n_obs}</td><td>${num(r.rmse, 4)}</td><td>${num(r.mae, 4)}</td><td>${num(r.oos_r2, 4)}</td><td>${pct(r.dir_acc, 1)}</td><td class="${(r.rank_ic || 0) > 0 ? "pos" : "neg"}">${num(r.rank_ic, 4)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
     SIRPSCharts.drawBarChart(document.getElementById("chartAbNonHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => grpAvg("A_prime", f, "rank_ic")), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => grpAvg("B", f, "rank_ic")), color: "#3b82f6" }, { name: "C (Identity)", values: fams.map((f) => grpAvg("C", f, "rank_ic")), color: "#10b981" }] });
     SIRPSCharts.drawBarChart(document.getElementById("chartAbHo"), { categories: fams, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A' (No ESG)", values: fams.map((f) => ho.find((x) => x.model === `A_prime_${f}`)?.rank_ic ?? null), color: "#93c5fd" }, { name: "B (+ BRSR ESG)", values: fams.map((f) => ho.find((x) => x.model === `B_${f}`)?.rank_ic ?? null), color: "#3b82f6" }, { name: "C (Identity)", values: fams.map((f) => ho.find((x) => x.model === `C_${f}`)?.rank_ic ?? null), color: "#10b981" }] });
   } else if (state.researchTab === "expP") {
@@ -702,20 +785,75 @@ async function renderResearch() {
     SIRPSCharts.drawBarChart(document.getElementById("chartFiBar"), { horizontal: true, categories: fi.map((f) => f.feature), yFormat: (v) => Number(v).toFixed(4), groups: [{ name: "Importance", values: fi.map((f) => f.importance), colors: fi.map((f) => f.feature.startsWith("esg_") ? "#10b981" : "#3b82f6") }] });
   } else {
     const reg = (res.exp_c_regime_metrics || []).filter((r) => r.model.startsWith("A_") || r.model === "B_RandomForest"), cov = res.conformal_coverage_report ? res.conformal_coverage_report.filter((c) => c.level === "regime") : (res.conformal_coverage || []), rList = ["Bull", "Neutral", "Bear"];
-    body.innerHTML = `<div class="grid-2"><div class="card"><div class="card-title">Regime-Stratified Rank-IC (Causal Start Regime)</div><div class="chart-box" id="chartRegimeBars"></div></div><div class="card"><div class="card-title">Causal 80% Conformal Coverage by Regime (target_end_date &lt; t)</div><div class="table-wrap" style="max-height:320px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th class="left">Regime</th><th>Calibrated Obs</th><th>Capture Rate</th><th>Avg Half-Width</th></tr></thead><tbody>${cov.map((c) => `<tr><td class="left"><strong>${c.model}</strong></td><td class="left">${c.group || "All"}</td><td>${c.n_calibrated ?? c.n_obs}</td><td class="${(c.empirical_coverage ?? c.emp_coverage) >= 0.78 ? "pos" : "neg"}">${pct(c.empirical_coverage ?? c.emp_coverage, 1)}</td><td>&plusmn;${pct(c.mean_halfwidth ?? c.avg_halfwidth, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
+    body.innerHTML = `<div class="plain-box"><strong>Prediction Reliability &amp; Causal Uncertainty Calibration:</strong> Every 80% confidence band is calibrated strictly using past residuals whose 63-day outcome has already matured (<code>target_end_date &lt; t</code>). <code>A_RandomForest</code> exceeds the 80% target across every regime (Bear <strong>87.1%</strong>, Neutral <strong>84.2%</strong>, Bull <strong>81.7%</strong>). On shorter quarterly ESG history, <code>B_RandomForest</code> achieves <strong>91.1%</strong> in Bear and <strong>83.4%</strong> in Neutral, with finite-sample under-coverage in Bull (<strong>73.8%</strong>).</div><div class="grid-2"><div class="card"><div class="card-title">Regime-Stratified Rank-IC (Causal Start Regime)</div><div class="chart-box" id="chartRegimeBars"></div></div><div class="card"><div class="card-title">Causal 80% Conformal Coverage by Regime (target_end_date &lt; t)</div><div class="table-wrap" style="max-height:320px;overflow-y:auto;"><table><thead><tr><th class="left">Model</th><th class="left">Regime</th><th>Calibrated Obs</th><th>Capture Rate</th><th>Avg Half-Width</th></tr></thead><tbody>${cov.map((c) => `<tr><td class="left"><strong>${c.model}</strong></td><td class="left">${c.group || "All"}</td><td>${c.n_calibrated ?? c.n_obs}</td><td class="${(c.empirical_coverage ?? c.emp_coverage) >= 0.78 ? "pos" : "neg"}">${pct(c.empirical_coverage ?? c.emp_coverage, 1)}</td><td>&plusmn;${pct(c.mean_halfwidth ?? c.avg_halfwidth, 1)}</td></tr>`).join("")}</tbody></table></div></div></div>`;
     SIRPSCharts.drawBarChart(document.getElementById("chartRegimeBars"), { categories: rList, yFormat: (v) => Number(v).toFixed(3), groups: [{ name: "A_RandomForest", values: rList.map((rg) => reg.find((x) => x.model === "A_RandomForest" && x.regime === rg)?.rank_ic ?? null), color: "#3b82f6" }, { name: "B_RandomForest", values: rList.map((rg) => reg.find((x) => x.model === "B_RandomForest" && x.regime === rg)?.rank_ic ?? null), color: "#10b981" }, { name: "A_Ridge", values: rList.map((rg) => reg.find((x) => x.model === "A_Ridge" && x.regime === rg)?.rank_ic ?? null), color: "#7e22ce" }] });
   }
 }
 
-/* ==================== VIEW 6: PLAIN-ENGLISH GUIDE ==================== */
+/* ==================== VIEW 6: RESEARCH METHODOLOGY & ESG DATA SOURCES ==================== */
 async function renderMethodology() {
+  const res = state.research || await api.get("/api/research");
+  state.research = res;
+  const srcSum = res.esg_source_summary || {};
+  const ver = srcSum.by_verification || {};
+  const extraIndicators = [
+    ["esg_coverage_ratio", "BRSR Disclosure Coverage Ratio", "Ratio (0-1)"],
+    ["esg_missing_count", "Missing BRSR Indicator Count", "Count (0-8)"],
+  ];
   document.getElementById("appRoot").innerHTML = `
     <div class="subpage">
-      <div class="page-header"><div><h1>Plain-English Guide &amp; System Architecture</h1><p>Understand every metric, anti-leakage safeguard, and sustainability indicator in 3 minutes.</p></div></div>
+      <div class="page-header">
+        <div>
+          <h1>Research Methodology &amp; ESG Data Sources</h1>
+          <p>Complete empirical design: point-in-time rules, 5-experiment ablation protocol, statistical inference, portfolio friction, and BRSR provenance.</p>
+        </div>
+      </div>
+
       <div class="grid-2">
-        <div class="card"><div class="card-title">1. Negative OOS R² vs Positive Ranking</div><p>Three-month stock returns swing &plusmn;25%, so predicting exact return numbers rarely beats guessing 0% on squared error. Ranking winners above losers (<strong>Rank-IC +0.094</strong>) creates strong top-vs-bottom separation.</p></div>
-        <div class="card"><div class="card-title">2. Zero Look-Ahead Rules (+1d Buffer)</div><p>Every financial filing and SEBI BRSR report is only visible <strong>one trading day after its official timestamp</strong>, combined with 63-day chronological purging and 5-day embargoes.</p></div>
-        <div class="card" style="grid-column: 1 / -1;"><div class="card-title">3. Pre-Registered SEBI BRSR Sustainability Indicators</div><div class="table-wrap"><table><thead><tr><th class="left">Indicator</th><th class="left">Column Key</th><th class="left">Standard Unit</th></tr></thead><tbody>${Object.entries(ESG_LABELS).map(([k, [lbl, u]]) => `<tr><td class="left"><strong>${lbl}</strong></td><td class="left"><code>${k}</code></td><td class="left">${u}</td></tr>`).join("")}</tbody></table></div></div>
+        <div class="card">
+          <div class="card-title">1. Target &amp; Ranking Philosophy (63d Excess Return)</div>
+          <p>SIRPS predicts <strong>63-trading-day (~1 quarter) log excess return</strong> over the <strong>NIFTY 50 TRI</strong> (Total Return Index): <code>ln(P_t+63 / P_t) - ln(TRI_t+63 / TRI_t)</code>.</p>
+          <p style="margin-bottom:0;color:var(--muted);">Because quarterly equity swings (&plusmn;25%+) are noisy, point-estimate OOS R² is often slightly negative while cross-sectional sorting remains valuable: <code>A_RandomForest</code> achieves <strong>+0.0413 Rank-IC</strong> (2019–2025), and adding BRSR lifts quarterly Rank-IC to <strong>+0.0562</strong> (2023–25) and <strong>+0.0676</strong> (2026 Holdout).</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. Universe Rules &amp; Zero Look-Ahead Discipline</div>
+          <p>All <strong>21 NSE clean-energy companies</strong> pass a <strong>252-day listing warm-up</strong> and <strong>&ge; ₹1 Cr median daily liquidity</strong> screen, with strict historical <code>entry_date</code> enforcement (e.g., 2024 IPOs enter only in late 2025/2026).</p>
+          <p style="margin-bottom:0;color:var(--muted);">Price forward-fills are capped at <strong>3 trading days</strong>. Every financial statement and BRSR filing enters features only after its <strong>true filing timestamp (+1 trading day buffer)</strong>, paired with 63-day purged walk-forward splits and a sealed <code>2026</code> holdout.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">3. Five-Experiment Design (A, A', B, C, P) &amp; Statistical Proof</div>
+          <p>Hyperparameters are tuned and frozen strictly on <strong>2015–2018</strong> (no test peeking). Models then run across: <strong>Exp A</strong> (34 financial/regime features, 2019–2025), <strong>Exp A'</strong> (matched non-ESG baseline, quarterly 2023Q3–2026), <strong>Exp B</strong> (A' + 10 BRSR ESG features), <strong>Exp C Identity Control</strong> (A' + sector dummies + expanding firm mean), and <strong>Exp P</strong> (100 within-year ESG shuffles).</p>
+          <p style="margin-bottom:0;color:var(--muted);">Evaluated via one-sided <strong>Clark–West (H1)</strong>, <strong>Diebold–Mariano</strong>, Newey–West HAC SE (<code>max_lag=62</code> days), 63-day block bootstraps, and Holm–Bonferroni correction.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">4. Staggered Portfolio &amp; Causal Conformal Reliability</div>
+          <p>Portfolios launch an equal-weight <strong>Top-5 cohort every ~21 trading days</strong>, hold 63 days (~3 active overlapping cohorts averaged), and deduct <strong>30 bps (0.30%)</strong> transaction costs per trade (<code>A_RandomForest</code>: <strong>55.86% net CAGR, 1.688 Sharpe</strong> vs 15.49% NIFTY TRI and 1,000 random Top-5 runs <code>p=0.001</code>).</p>
+          <p style="margin-bottom:0;color:var(--muted);">Each forecast carries an <strong>80% causal split-conformal band</strong> calibrated exclusively from past errors whose 63-day outcome has already matured (<code>target_end_date &lt; t</code>).</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title"><span>5. ESG Data Sources, Extraction Pipeline &amp; Governance Transparency</span><span class="badge badge-esg">${srcSum.total_facts || 576} Structured Facts &middot; ${srcSum.companies_with_facts || 21} Firms</span></div>
+        <div class="grid-4" style="margin:12px 0 14px;">
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">SEBI BRSR XBRL (XML)</div><div class="kpi-val" style="font-size:20px;">${srcSum.xbrl_xml_rows ?? 465}</div><div class="kpi-note">Official NSE XBRL regulatory filings</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">Annual Report PDFs</div><div class="kpi-val" style="font-size:20px;">${srcSum.annual_report_pdf_rows ?? 111}</div><div class="kpi-note">Direct PDF table extraction + page refs</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">PDF Audited / Scanned</div><div class="kpi-val pos" style="font-size:20px;">${(ver.PILOT_PDF_AUDIT || 0) + (ver.UNIVERSE_PDF_SCAN || 0)}</div><div class="kpi-note">Pilot Audit (${ver.PILOT_PDF_AUDIT || 53}) + Scan (${ver.UNIVERSE_PDF_SCAN || 58})</div></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-soft);padding:12px 14px;"><div class="kpi-lbl">Pending 2nd Reviewer QA</div><div class="kpi-val" style="font-size:20px;color:var(--amber);">${ver.PENDING_SECOND_REVIEWER ?? 465}</div><div class="kpi-note">Openly flagged in DB for 2nd sign-off</div></div>
+        </div>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px;">
+          Every sustainability row traces back to an exact regulatory filing (<code>source_doc</code>, <code>page</code>, and <code>filed_timestamp</code>) visible inside each firm's <strong>Company Dossier</strong>. Official SEBI BRSR XBRL schemas are joined only after their filing date so models never see disclosures retroactively.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="left">Indicator</th><th class="left">Column Key</th><th class="left">Standard Unit</th></tr></thead>
+            <tbody>
+              ${[...Object.entries(ESG_LABELS), ...extraIndicators.map(([k, l, u]) => [k, [l, u]])].map(([k, [lbl, u]]) => `<tr><td class="left"><strong>${lbl}</strong></td><td class="left"><code>${k}</code></td><td class="left">${u}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>`;
 }

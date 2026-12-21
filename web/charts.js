@@ -200,6 +200,19 @@ window.SIRPSCharts = (() => {
         const formatted = cfg.yFormat ? cfg.yFormat(v) : fmtNum(v, 3);
         html += `<div style="color:#e2e8f0"><span style="color:${s.color}">&#9632;</span> ${s.name}: <strong>${formatted}</strong></div>`;
       });
+      if (cfg.bands && cfg.bands.length) {
+        const b = cfg.bands[0];
+        const lo = b.lower?.[idx], hi = b.upper?.[idx];
+        if (lo !== null && lo !== undefined && hi !== null && hi !== undefined && Number.isFinite(lo) && Number.isFinite(hi)) {
+          const fLo = cfg.yFormat ? cfg.yFormat(lo) : fmtNum(lo, 3);
+          const fHi = cfg.yFormat ? cfg.yFormat(hi) : fmtNum(hi, 3);
+          html += `<div style="color:#93c5fd">80% Conformal CI: <strong>[${fLo} .. ${fHi}]</strong></div>`;
+        }
+      }
+      if (typeof cfg.tooltipExtra === "function") {
+        const extra = cfg.tooltipExtra(idx);
+        if (extra) html += extra;
+      }
       tooltip.innerHTML = html;
       tooltip.style.display = "block";
       tooltip.style.left = Math.min(w - 195, Math.max(8, xPos(idx) + 12)) + "px";
